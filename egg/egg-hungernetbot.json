@@ -14,7 +14,7 @@
     "Python 3.13": "ghcr.io/ptero-eggs/yolks:python_3.13"
   },
   "file_denylist": [],
-  "startup": "cd /home/container && export PATH=\"$HOME/.local/bin:$PATH\" && export UV_CACHE_DIR=/home/container/.cache/uv && export UV_PYTHON_DOWNLOADS=never && export UV_PROJECT_ENVIRONMENT=/home/container/.venv && if [[ \"${AUTO_UPDATE:-1}\" == \"1\" ]] && [[ -d .git ]]; then git pull --ff-only origin \"${GIT_BRANCH:-master}\" || echo \"[start] git pull failed; starting the current checkout\" >&2; fi && uv sync --frozen --no-dev --python \"$(command -v python3)\" && exec uv run --no-sync hungernetbot",
+  "startup": "set -euo pipefail && cd /home/container && export PATH=\"$HOME/.local/bin:$PATH\" && export UV_CACHE_DIR=/home/container/.cache/uv && export UV_PYTHON_DOWNLOADS=never && export UV_PROJECT_ENVIRONMENT=/home/container/.venv && if ! command -v uv >/dev/null 2>&1; then echo \"[start] uv is missing; installing it into $HOME/.local/bin\" >&2; mkdir -p \"$HOME/.local/bin\" && curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=\"$HOME/.local/bin\" INSTALLER_NO_MODIFY_PATH=1 sh; fi && if [[ \"${AUTO_UPDATE:-1}\" == \"1\" ]] && [[ -d .git ]]; then git pull --ff-only origin \"${GIT_BRANCH:-master}\" || echo \"[start] git pull failed; starting the current checkout\" >&2; fi && uv sync --frozen --no-dev --python \"$(command -v python3)\" && exec uv run --no-sync hungernetbot",
   "config": {
     "files": "{}",
     "startup": "{\"done\":\"Logged in as\"}",
