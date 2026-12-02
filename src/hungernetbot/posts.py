@@ -31,7 +31,7 @@ class PostDefinition:
     view: discord.ui.View
 
 
-def resolve_post(name, directory):
+def resolvePost(name, directory):
     name = name.strip()
     root = Path(directory).resolve()
     supplied = Path(name)
@@ -58,8 +58,8 @@ def resolve_post(name, directory):
     return path
 
 
-def load_post(name, directory):
-    path = resolve_post(name, directory)
+def loadPost(name, directory):
+    path = resolvePost(name, directory)
     if path.suffix.lower() == '.md':
         return PostDefinition(
             content=path.read_text(encoding='utf-8'),

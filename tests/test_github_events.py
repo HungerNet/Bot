@@ -1,22 +1,22 @@
 import hashlib
 import hmac
 
-from hungernetbot.github.events import build_event_embed
-from hungernetbot.github.security import verify_signature
+from hungernetbot.github.events import buildEventEmbed
+from hungernetbot.github.security import verifySignature
 
 
-def test_verifies_github_signature():
+def testVerifiesGithubSignature():
     body = b'{"action":"opened"}'
     digest = hmac.new(b'secret', body, hashlib.sha256).hexdigest()
     signature = f'sha256={digest}'
 
-    assert verify_signature('secret', body, signature) is True
-    assert verify_signature('wrong', body, signature) is False
-    assert verify_signature('secret', body, None) is False
+    assert verifySignature('secret', body, signature) is True
+    assert verifySignature('wrong', body, signature) is False
+    assert verifySignature('secret', body, None) is False
 
 
-def test_builds_issue_embed():
-    category, embed = build_event_embed(
+def testBuildsIssueEmbed():
+    category, embed = buildEventEmbed(
         'issues',
         {
             'action': 'opened',
@@ -38,8 +38,8 @@ def test_builds_issue_embed():
     assert embed.footer.text == 'owner/demo'
 
 
-def test_failed_workflow_mentions_only_the_owner():
-    category, embed = build_event_embed(
+def testFailedWorkflowMentionsOnlyTheOwner():
+    category, embed = buildEventEmbed(
         'workflow_run',
         {
             'action': 'completed',
@@ -58,8 +58,8 @@ def test_failed_workflow_mentions_only_the_owner():
     assert '<@42>' in embed.description
 
 
-def test_failed_workflow_shows_owner_label_when_unset():
-    category, embed = build_event_embed(
+def testFailedWorkflowShowsOwnerLabelWhenUnset():
+    category, embed = buildEventEmbed(
         'workflow_run',
         {
             'action': 'completed',

@@ -4,14 +4,14 @@ from .configmanager import ServerConfigManager
 
 class SettingsManager:
     def __init__(self):
-        self.environment = EnvironmentSettings.from_environment()
+        self.environment = EnvironmentSettings.fromEnvironment()
 
         for field in (
             'discord_token',
             'panel_url',
             'panel_api_key',
             'bridge_webhook_token',
-            'github_webhook_secret',
+            'githubWebhook_secret',
             'webhook_host',
             'webhook_port',
             'database_path',

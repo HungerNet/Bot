@@ -4,7 +4,7 @@ import discord
 from mapres import res
 
 
-def build_event_embed(event, payload, owner_id):
+def buildEventEmbed(event, payload, owner_id):
     entry = EVENT_BUILDERS.get(event)
     if entry is None:
         return None, None

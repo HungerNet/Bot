@@ -9,7 +9,7 @@ class EnvironmentSettings:
     panel_url: str
     panel_api_key: str
     bridge_webhook_token: str
-    github_webhook_secret: str
+    githubWebhook_secret: str
     webhook_host: str
     webhook_port: int
     database_path: Path
@@ -17,13 +17,13 @@ class EnvironmentSettings:
     dev_guild_ids: list[int]
 
     @classmethod
-    def from_environment(cls):
+    def fromEnvironment(cls):
         required = {
             'DISCORD_TOKEN': 'discord_token',
             'PANEL_URL': 'panel_url',
             'PANEL_API_KEY': 'panel_api_key',
             'BRIDGE_WEBHOOK_TOKEN': 'bridge_webhook_token',
-            'GITHUB_WEBHOOK_SECRET': 'github_webhook_secret',
+            'GITHUB_WEBHOOK_SECRET': 'githubWebhook_secret',
         }
         missing = [key for key in required if not os.environ.get(key)]
         if missing:

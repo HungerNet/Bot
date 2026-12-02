@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
-from hungernetbot.github.server import create_github_router
-from hungernetbot.webhooks import create_bridge_webhook
+from hungernetbot.github.server import createGithubRouter
+from hungernetbot.webhooks import createBridgeWebhook
 
 
 class Dispatcher:
@@ -27,12 +27,12 @@ def create_shared_app(secret, dispatcher):
         github_webhook_secret=secret,
     )
     bot = SimpleNamespace(settings=settings, get_channel=lambda channel_id: None)
-    server = create_bridge_webhook(bot)
-    server.app.include_router(create_github_router(settings, dispatcher))
+    server = createBridgeWebhook(bot)
+    server.app.include_router(createGithubRouter(settings, dispatcher))
     return server.app
 
 
-def test_signed_github_webhook_is_dispatched():
+def testSignedGithubWebhookIsDispatched():
     secret = 'test-secret'
     app = create_shared_app(secret, Dispatcher())
     client = TestClient(app)
@@ -53,7 +53,7 @@ def test_signed_github_webhook_is_dispatched():
     assert response.json() == {'ok': True, 'delivered_to': 2}
 
 
-def test_invalid_github_signature_is_rejected():
+def testInvalidGithubSignatureIsRejected():
     client = TestClient(create_shared_app('test-secret', Dispatcher()))
 
     response = client.post(
@@ -65,7 +65,7 @@ def test_invalid_github_signature_is_rejected():
     assert response.status_code == 401
 
 
-def test_hungerbridge_webhook_shares_the_listener():
+def testHungerbridgeWebhookSharesTheListener():
     client = TestClient(create_shared_app('test-secret', Dispatcher()))
 
     response = client.post(

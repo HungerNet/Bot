@@ -1,3 +1,3 @@
-from .server import create_github_router
+from .server import createGithubRouter
 
-__all__ = ['create_github_router']
+__all__ = ['createGithubRouter']

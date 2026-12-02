@@ -6,7 +6,7 @@ HUNGERNET_COLOR = 0xC82828
 HUNGERNET_FOOTER = 'HungerNet · Automated system'
 
 
-def branded_embed(title, fields=None, description=None, color=HUNGERNET_COLOR):
+def brandedEmbed(title, fields=None, description=None, color=HUNGERNET_COLOR):
     embed = discord.Embed(title=res(str(title), passes=1), description=description, color=color)
     if fields:
         for name, value in fields.items():
@@ -20,7 +20,7 @@ def branded_embed(title, fields=None, description=None, color=HUNGERNET_COLOR):
     return embed
 
 
-def status_emoji(online):
+def statusEmoji(online):
     return ':status_online:' if online else ':status_offline:'
 
 

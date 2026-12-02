@@ -2,7 +2,7 @@ import logging
 
 import discord
 
-from .events import build_event_embed
+from .events import buildEventEmbed
 
 
 logger = logging.getLogger(__name__)
@@ -28,16 +28,16 @@ class GitHubDispatcher:
             logger.warning('Skipping GitHub event %s without repository details.', event)
             return 0
 
-        category, embed = build_event_embed(event, payload, None)
+        category, embed = buildEventEmbed(event, payload, None)
         if category is None or embed is None:
             return 0
 
-        links = await self.database.find_repo_links(owner, name)
+        links = await self.database.findRepoLinks(owner, name)
         delivered = 0
         for link in links:
             try:
-                guild_settings = await self.database.get_guild_settings(link.guild_id)
-                _, guild_embed = build_event_embed(event, payload, guild_settings.owner_user_id)
+                guild_settings = await self.database.getGuildSettings(link.guild_id)
+                _, guild_embed = buildEventEmbed(event, payload, guild_settings.owner_user_id)
                 if guild_embed is None:
                     continue
                 if await self._send_to_link(
@@ -60,7 +60,7 @@ class GitHubDispatcher:
         return delivered
 
     async def _send_to_link(self, link, category, embed, event, payload, guild_settings):
-        channel_id = await self.database.resolve_target_channel(link, category)
+        channel_id = await self.database.resolveTargetChannel(link, category)
         if channel_id is None:
             return False
 

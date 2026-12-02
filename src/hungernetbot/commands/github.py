@@ -2,21 +2,21 @@ import discord
 from discord import app_commands
 
 from ..database import EVENT_CATEGORIES
-from ..embeds import branded_embed, truncate
-from ..github.repo import parse_repository
+from ..embeds import brandedEmbed, truncate
+from ..github.repo import parseRepository
 
 
 async def _require_manage_server(interaction):
     if interaction.guild is None or not interaction.user.guild_permissions.manage_guild:
         await interaction.response.send_message(
-            embed=branded_embed(':ban: Access denied', {'Reason': 'Manage Server permission is required.'}),
+            embed=brandedEmbed(':ban: Access denied', {'Reason': 'Manage Server permission is required.'}),
             ephemeral=True,
         )
         return False
     return True
 
 
-def register_github_commands(bot):
+def registerGithubCommands(bot):
     group = app_commands.Group(name='github', description='Manage GitHub repositories and event routing.')
 
     @group.command(name='link', description='Link a GitHub repository to this server.')
@@ -27,16 +27,16 @@ def register_github_commands(bot):
         if not await _require_manage_server(interaction):
             return
         try:
-            owner, name = parse_repository(repository)
+            owner, name = parseRepository(repository)
         except ValueError as exc:
             await interaction.response.send_message(str(exc), ephemeral=True)
             return
         target = channel or interaction.channel
         channel_id = target.id if isinstance(target, discord.TextChannel) else None
-        await bot.database.link_repo(interaction.guild_id, owner, name, channel_id)
+        await bot.database.linkRepo(interaction.guild_id, owner, name, channel_id)
         destination = target.mention if target else 'no default channel'
         await interaction.response.send_message(
-            embed=branded_embed(':user_plus: Repository linked', {'Repository': f'`{owner}/{name}`', 'Channel': destination}),
+            embed=brandedEmbed(':user_plus: Repository linked', {'Repository': f'`{owner}/{name}`', 'Channel': destination}),
             ephemeral=True,
         )
 
@@ -48,35 +48,35 @@ def register_github_commands(bot):
         if not await _require_manage_server(interaction):
             return
         try:
-            owner, name = parse_repository(repository)
+            owner, name = parseRepository(repository)
         except ValueError as exc:
             await interaction.response.send_message(str(exc), ephemeral=True)
             return
-        removed = await bot.database.unlink_repo(interaction.guild_id, owner, name)
+        removed = await bot.database.unlinkRepo(interaction.guild_id, owner, name)
         label = ':trash: Repository unlinked' if removed else ':circle_question_red: Repository was not linked'
         await interaction.response.send_message(
-            embed=branded_embed(label, {'Repository': f'`{owner}/{name}`'}),
+            embed=brandedEmbed(label, {'Repository': f'`{owner}/{name}`'}),
             ephemeral=True,
         )
 
     @group.command(name='list', description='List repositories linked to this server.')
     @app_commands.default_permissions(manage_guild=True)
     @app_commands.guild_only()
-    async def list_repositories(interaction: discord.Interaction):
+    async def listRepositories(interaction: discord.Interaction):
         if not await _require_manage_server(interaction):
             return
-        repositories = await bot.database.list_repos(interaction.guild_id)
+        repositories = await bot.database.listRepos(interaction.guild_id)
         if not repositories:
             await interaction.response.send_message(
-                embed=branded_embed(':file_question_yellow: No repositories linked', {'Next step': 'Use `/github link` to add one.'}),
+                embed=brandedEmbed(':file_question_yellow: No repositories linked', {'Next step': 'Use `/github link` to add one.'}),
                 ephemeral=True,
             )
             return
-            lines = []
-            for repo in repositories:
-                channel_text = f'<#{repo.channel_id}>' if repo.channel_id else 'no default channel'
-                lines.append(f'• `{repo.full_name}` → {channel_text}')
-        embed = branded_embed(':git_branch: Linked repositories', description=truncate('\n'.join(lines), 4000))
+        lines = []
+        for repo in repositories:
+            channel_text = f'<#{repo.channel_id}>' if repo.channel_id else 'no default channel'
+            lines.append(f'• `{repo.fullName}` → {channel_text}')
+        embed = brandedEmbed(':git_branch: Linked repositories', description=truncate('\n'.join(lines), 4000))
         embed.set_footer(text=f'{len(repositories)} linked')
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
@@ -94,11 +94,11 @@ def register_github_commands(bot):
         if not await _require_manage_server(interaction):
             return
         try:
-            owner, name = parse_repository(repository)
+            owner, name = parseRepository(repository)
         except ValueError as exc:
             await interaction.response.send_message(str(exc), ephemeral=True)
             return
-        await bot.database.set_channel_route(
+        await bot.database.setChannelRoute(
             interaction.guild_id,
             owner,
             name,
@@ -106,7 +106,7 @@ def register_github_commands(bot):
             channel.id,
         )
         await interaction.response.send_message(
-            embed=branded_embed(
+            embed=brandedEmbed(
                 ':schedule_check: Route updated',
                 {'Repository': f'`{owner}/{name}`', 'Category': category.value, 'Channel': channel.mention},
             ),

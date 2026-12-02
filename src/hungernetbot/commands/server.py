@@ -4,21 +4,21 @@ import discord
 from discord import app_commands
 from mapres import res
 
-from ..embeds import branded_embed, status_emoji, truncate
+from ..embeds import brandedEmbed, statusEmoji, truncate
 
 
 async def _authorized(interaction, bot):
-    settings = await bot.database.get_guild_settings(interaction.guild_id)
+    settings = await bot.database.getGuildSettings(interaction.guild_id)
     if settings.staff_role_id is None:
         return False
     return any(role.id == settings.staff_role_id for role in interaction.user.roles)
 
 
 async def _deny(interaction, bot):
-    settings = await bot.database.get_guild_settings(interaction.guild_id)
+    settings = await bot.database.getGuildSettings(interaction.guild_id)
     staff = f'<@&{settings.staff_role_id}>' if settings.staff_role_id else 'STAFF'
     await interaction.followup.send(
-        embed=branded_embed(':ban: Access denied', {'Required staff role': staff}),
+        embed=brandedEmbed(':ban: Access denied', {'Required staff role': staff}),
         ephemeral=True,
     )
 
@@ -39,29 +39,29 @@ class PowerControlView(discord.ui.View):
             await asyncio.to_thread(self.server.powerAction, action)
         except Exception as exc:
             await interaction.followup.send(
-                embed=branded_embed(':circle_alert: Power action failed', {'Error': truncate(exc, 1000)}),
+                embed=brandedEmbed(':circle_alert: Power action failed', {'Error': truncate(exc, 1000)}),
                 ephemeral=True,
             )
             return
         await interaction.followup.send(
-            embed=branded_embed(':check: Power action sent', {'Server': self.display_name, 'Action': action.title()}),
+            embed=brandedEmbed(':check: Power action sent', {'Server': self.display_name, 'Action': action.title()}),
             ephemeral=True,
         )
 
     @discord.ui.button(label='Start', emoji=res(':start:'))
-    async def start_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+    async def startButton(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.perform(interaction, 'start')
 
     @discord.ui.button(label='Restart', emoji=res(':restart:'))
-    async def restart_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+    async def restartButton(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.perform(interaction, 'restart')
 
     @discord.ui.button(label='Stop', emoji=res(':stop:'))
-    async def stop_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+    async def stopButton(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.perform(interaction, 'stop')
 
     @discord.ui.button(label='Terminate', emoji=res(':kill:'))
-    async def terminate_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+    async def terminateButton(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.perform(interaction, 'kill')
 
 
@@ -76,12 +76,12 @@ def _register_server_group(bot, server_config, server):
             online = await asyncio.to_thread(server.isOnline)
         except Exception as exc:
             await interaction.followup.send(
-                embed=branded_embed(':circle_alert: Status unavailable', {'Error': truncate(exc, 1000)}),
+                embed=brandedEmbed(':circle_alert: Status unavailable', {'Error': truncate(exc, 1000)}),
                 ephemeral=True,
             )
             return
         await interaction.followup.send(
-            embed=branded_embed(f'{status_emoji(online)} {display_name}', {'Status': 'Online' if online else 'Offline'})
+            embed=brandedEmbed(f'{statusEmoji(online)} {display_name}', {'Status': 'Online' if online else 'Offline'})
         )
 
     if server_config.minecraft_server:
@@ -89,7 +89,7 @@ def _register_server_group(bot, server_config, server):
         async def players(interaction: discord.Interaction):
             await interaction.response.defer(thinking=True)
 
-            def read_players():
+            def readPlayers():
                 count = server.bridge.getPlayerCount()
                 result = server.bridge.getPlayers()
                 if isinstance(result, dict):
@@ -104,15 +104,15 @@ def _register_server_group(bot, server_config, server):
                 return count, names
 
             try:
-                count, names = await asyncio.to_thread(read_players)
+                count, names = await asyncio.to_thread(readPlayers)
             except Exception as exc:
                 await interaction.followup.send(
-                    embed=branded_embed(':circle_alert: Players unavailable', {'Error': truncate(exc, 1000)}),
+                    embed=brandedEmbed(':circle_alert: Players unavailable', {'Error': truncate(exc, 1000)}),
                     ephemeral=True,
                 )
                 return
             await interaction.followup.send(
-                embed=branded_embed(
+                embed=brandedEmbed(
                     f':players: {display_name} players',
                     {'Count': str(count), 'Players': '\n'.join(names) if names else 'No players online.'},
                 )
@@ -138,7 +138,7 @@ def _register_server_group(bot, server_config, server):
             except Exception as exc:
                 status = f'Unavailable: {truncate(exc, 700)}'
             await interaction.followup.send(
-                embed=branded_embed(f':circle_power_yellow: {display_name} power', {'Status': status}),
+                embed=brandedEmbed(f':circle_power_yellow: {display_name} power', {'Status': status}),
                 view=PowerControlView(bot, server, display_name),
                 ephemeral=True,
             )
@@ -147,12 +147,12 @@ def _register_server_group(bot, server_config, server):
             await asyncio.to_thread(server.powerAction, action.value)
         except Exception as exc:
             await interaction.followup.send(
-                embed=branded_embed(':circle_alert: Power action failed', {'Error': truncate(exc, 1000)}),
+                embed=brandedEmbed(':circle_alert: Power action failed', {'Error': truncate(exc, 1000)}),
                 ephemeral=True,
             )
             return
         await interaction.followup.send(
-            embed=branded_embed(':check: Power action sent', {'Server': display_name, 'Action': action.name}),
+            embed=brandedEmbed(':check: Power action sent', {'Server': display_name, 'Action': action.name}),
             ephemeral=True,
         )
 
@@ -160,7 +160,7 @@ def _register_server_group(bot, server_config, server):
 
     @admin_group.command(name='run', description=f'Run a console command on {display_name}.')
     @app_commands.describe(command='Console command to run')
-    async def run_command(interaction: discord.Interaction, command: str):
+    async def runCommand(interaction: discord.Interaction, command: str):
         await interaction.response.defer(thinking=True, ephemeral=True)
         if not await _authorized(interaction, bot):
             await _deny(interaction, bot)
@@ -170,7 +170,7 @@ def _register_server_group(bot, server_config, server):
         except Exception as exc:
             output = f'Error: {exc}'
         await interaction.followup.send(
-            embed=branded_embed(
+            embed=brandedEmbed(
                 ':terminal_blue: Console command',
                 {'Server': display_name, 'Command': f'`{truncate(command, 900)}`', 'Output': f'```\n{truncate(output or "No output", 900)}```'},
             ),
@@ -185,7 +185,7 @@ def _register_server_group(bot, server_config, server):
                 await _deny(interaction, bot)
                 return
 
-            def read_statistics():
+            def readStatistics():
                 server.refresh()
                 return {
                     'status': server.getStatus(),
@@ -199,19 +199,19 @@ def _register_server_group(bot, server_config, server):
                 }
 
             try:
-                stats = await asyncio.to_thread(read_statistics)
+                stats = await asyncio.to_thread(readStatistics)
             except Exception as exc:
                 await interaction.followup.send(
-                    embed=branded_embed(':circle_alert: Statistics unavailable', {'Error': truncate(exc, 1000)}),
+                    embed=brandedEmbed(':circle_alert: Statistics unavailable', {'Error': truncate(exc, 1000)}),
                     ephemeral=True,
                 )
                 return
 
             await interaction.followup.send(
-                embed=branded_embed(
+                embed=brandedEmbed(
                     f':statistics: {display_name} statistics',
                     {
-                        f'{status_emoji(stats["status"] == "running")} Status': stats['status'],
+                        f'{statusEmoji(stats["status"] == "running")} Status': stats['status'],
                         ':statistics: CPU': f"{stats['CPU']}%",
                         'RAM': f"{stats['RAM']} GiB",
                         'Disk': f"{stats['Disk']} GiB",
@@ -227,6 +227,6 @@ def _register_server_group(bot, server_config, server):
     bot.tree.add_command(group)
 
 
-def register_server_commands(bot):
+def registerServerCommands(bot):
     for server_config in bot.settings.servers:
         _register_server_group(bot, server_config, bot.servers[server_config.name])

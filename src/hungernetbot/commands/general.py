@@ -2,21 +2,21 @@ import discord
 from discord import app_commands
 from mapres import res
 
-from ..embeds import branded_embed
+from ..embeds import brandedEmbed
 
 
-def register_general_commands(bot):
+def registerGeneralCommands(bot):
     @bot.tree.command(name='ping', description='Check whether the bot is responding.')
     async def ping(interaction: discord.Interaction):
         latency = round(bot.latency * 1000)
         await interaction.response.send_message(
-            embed=branded_embed(':wave: Pong', {'Latency': f'{latency} ms'}),
+            embed=brandedEmbed(':wave: Pong', {'Latency': f'{latency} ms'}),
             ephemeral=True,
         )
 
     @bot.tree.command(name='help', description='Show the bot command overview.')
-    async def help_command(interaction: discord.Interaction):
-        embed = branded_embed(
+    async def helpCommand(interaction: discord.Interaction):
+        embed = brandedEmbed(
             'HungerNet Bot',
             description='Server management, GitHub activity, and configurable posts.',
         )

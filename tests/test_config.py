@@ -5,7 +5,7 @@ from hungernetbot.settings import SettingsManager
 from hungernetbot.configmanager import ServerConfigManager
 
 
-def test_settings_require_yaml_server_config(monkeypatch, tmp_path):
+def testSettingsRequireYamlServerConfig(monkeypatch, tmp_path):
     values = {
         'DISCORD_TOKEN': 'test-token',
         'PANEL_URL': 'https://panel.example.test',
@@ -24,7 +24,7 @@ def test_settings_require_yaml_server_config(monkeypatch, tmp_path):
     data_directory = tmp_path / 'data'
     monkeypatch.setenv('DATABASE_PATH', str(data_directory / 'bot.sqlite3'))
 
-    settings = EnvironmentSettings.from_environment()
+    settings = EnvironmentSettings.fromEnvironment()
 
     assert settings.discord_token == 'test-token'
     assert settings.webhook_port == 24500
@@ -33,10 +33,10 @@ def test_settings_require_yaml_server_config(monkeypatch, tmp_path):
     assert settings.posts_directory == tmp_path / 'posts'
 
     monkeypatch.setenv('WEBHOOK_PORT', '30004')
-    assert EnvironmentSettings.from_environment().webhook_port == 30004
+    assert EnvironmentSettings.fromEnvironment().webhook_port == 30004
 
 
-def test_settings_load_multiple_servers_from_yaml(monkeypatch, tmp_path):
+def testSettingsLoadMultipleServersFromYaml(monkeypatch, tmp_path):
     data_directory = tmp_path / 'data'
     data_directory.mkdir()
     config_path = data_directory / 'config.yaml'
@@ -80,7 +80,7 @@ servers:
     assert settings.servers[1].bridge_url is None
 
 
-def test_settings_reject_invalid_hungerbridge_secret(monkeypatch, tmp_path):
+def testSettingsRejectInvalidHungerbridgeSecret(monkeypatch, tmp_path):
     data_directory = tmp_path / 'data'
     data_directory.mkdir()
     (data_directory / 'config.yaml').write_text(

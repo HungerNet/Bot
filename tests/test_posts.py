@@ -1,13 +1,13 @@
 import discord
 import pytest
 
-from hungernetbot.posts import load_post
+from hungernetbot.posts import loadPost
 
 
-def test_loads_markdown_as_message_content(tmp_path):
+def testLoadsMarkdownAsMessageContent(tmp_path):
     (tmp_path / 'hello.md').write_text('**Hello** <@123>', encoding='utf-8')
 
-    post = load_post('hello', tmp_path)
+    post = loadPost('hello', tmp_path)
 
     assert post.content == '**Hello** <@123>'
     assert post.embeds == []
@@ -15,7 +15,7 @@ def test_loads_markdown_as_message_content(tmp_path):
     assert post.view is None
 
 
-def test_loads_structured_discord_message(tmp_path):
+def testLoadsStructuredDiscordMessage(tmp_path):
     (tmp_path / 'release.yaml').write_text(
         '''
 content: 'New release: <@123>'
@@ -45,7 +45,7 @@ silent: true
         encoding='utf-8',
     )
 
-    post = load_post('release', tmp_path)
+    post = loadPost('release', tmp_path)
 
     assert post.content == 'New release: <@123>'
     assert len(post.embeds) == 1
@@ -59,17 +59,17 @@ silent: true
     assert post.silent is True
 
 
-def test_requires_extension_when_names_collide(tmp_path):
+def testRequiresExtensionWhenNamesCollide(tmp_path):
     (tmp_path / 'notice.md').write_text('Simple', encoding='utf-8')
     (tmp_path / 'notice.yaml').write_text('content: Structured', encoding='utf-8')
 
     with pytest.raises(ValueError, match='specify an extension'):
-        load_post('notice', tmp_path)
+        loadPost('notice', tmp_path)
 
-    assert load_post('notice.md', tmp_path).content == 'Simple'
-    assert load_post('notice.yaml', tmp_path).content == 'Structured'
+    assert loadPost('notice.md', tmp_path).content == 'Simple'
+    assert loadPost('notice.yaml', tmp_path).content == 'Structured'
 
 
-def test_rejects_paths_outside_posts_directory(tmp_path):
+def testRejectsPathsOutsidePostsDirectory(tmp_path):
     with pytest.raises(ValueError, match='file names, not paths'):
-        load_post('../outside', tmp_path)
+        loadPost('../outside', tmp_path)

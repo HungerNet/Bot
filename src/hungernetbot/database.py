@@ -48,7 +48,7 @@ class LinkedRepo:
     channel_id: int
 
     @property
-    def full_name(self):
+    def fullName(self):
         return f'{self.owner}/{self.name}'
 
 
@@ -82,7 +82,7 @@ class Database:
             raise RuntimeError('Database.connect() must be called first.')
         return self.connection
 
-    async def link_repo(self, guild_id, owner, name, channel_id=None):
+    async def linkRepo(self, guildId, owner, name, channelId=None):
         connection = self._conn()
         await connection.execute(
             '''
@@ -91,7 +91,7 @@ class Database:
             ON CONFLICT(guild_id) DO UPDATE SET
                 default_channel_id = COALESCE(excluded.default_channel_id, guilds.default_channel_id)
             ''',
-            (guild_id, channel_id),
+            (guildId, channelId),
         )
         await connection.execute(
             '''
@@ -100,33 +100,33 @@ class Database:
             ON CONFLICT(guild_id, owner, name) DO UPDATE SET
                 channel_id = COALESCE(excluded.channel_id, linked_repos.channel_id)
             ''',
-            (guild_id, owner.lower(), name.lower(), channel_id),
+            (guildId, owner.lower(), name.lower(), channelId),
         )
         await connection.commit()
 
-    async def unlink_repo(self, guild_id, owner, name):
+    async def unlinkRepo(self, guildId, owner, name):
         connection = self._conn()
         cursor = await connection.execute(
             'DELETE FROM linked_repos WHERE guild_id = ? AND owner = ? AND name = ?',
-            (guild_id, owner.lower(), name.lower()),
+            (guildId, owner.lower(), name.lower()),
         )
         await connection.execute(
             'DELETE FROM channel_routes WHERE guild_id = ? AND owner = ? AND name = ?',
-            (guild_id, owner.lower(), name.lower()),
+            (guildId, owner.lower(), name.lower()),
         )
         await connection.commit()
         return cursor.rowcount > 0
 
-    async def list_repos(self, guild_id):
+    async def listRepos(self, guildId):
         async with self._conn().execute(
             'SELECT guild_id, owner, name, channel_id FROM linked_repos '
             'WHERE guild_id = ? ORDER BY owner, name',
-            (guild_id,),
+            (guildId,),
         ) as cursor:
             rows = await cursor.fetchall()
         return [LinkedRepo(**dict(row)) for row in rows]
 
-    async def find_repo_links(self, owner, name):
+    async def findRepoLinks(self, owner, name):
         async with self._conn().execute(
             'SELECT guild_id, owner, name, channel_id FROM linked_repos '
             'WHERE owner = ? AND name = ?',
@@ -135,16 +135,16 @@ class Database:
             rows = await cursor.fetchall()
         return [LinkedRepo(**dict(row)) for row in rows]
 
-    async def get_guild_settings(self, guild_id):
+    async def getGuildSettings(self, guildId):
         async with self._conn().execute(
             'SELECT guild_id, staff_role_id, notification_channel_id, owner_user_id '
             'FROM guild_settings WHERE guild_id = ?',
-            (guild_id,),
+            (guildId,),
         ) as cursor:
             row = await cursor.fetchone()
-        return GuildSettings(**dict(row)) if row else GuildSettings(guild_id)
+        return GuildSettings(**dict(row)) if row else GuildSettings(guildId)
 
-    async def list_guild_settings(self):
+    async def listGuildSettings(self):
         async with self._conn().execute(
             'SELECT guild_id, staff_role_id, notification_channel_id, owner_user_id '
             'FROM guild_settings WHERE notification_channel_id IS NOT NULL'
@@ -152,7 +152,7 @@ class Database:
             rows = await cursor.fetchall()
         return [GuildSettings(**dict(row)) for row in rows]
 
-    async def set_guild_setting(self, guild_id, setting, value):
+    async def setGuildSetting(self, guildId, setting, value):
         columns = {
             'staff_role_id': 'staff_role_id',
             'notification_channel_id': 'notification_channel_id',
@@ -164,13 +164,13 @@ class Database:
         await self._conn().execute(
             f'INSERT INTO guild_settings (guild_id, {column}) VALUES (?, ?) '
             f'ON CONFLICT(guild_id) DO UPDATE SET {column} = excluded.{column}',
-            (guild_id, value),
+            (guildId, value),
         )
         await self._conn().commit()
 
-    async def set_channel_route(self, guild_id, owner, name, event_type, channel_id):
-        if event_type not in EVENT_CATEGORIES:
-            raise ValueError(f'Unknown GitHub event category: {event_type}')
+    async def setChannelRoute(self, guildId, owner, name, eventType, channelId):
+        if eventType not in EVENT_CATEGORIES:
+            raise ValueError(f'Unknown GitHub event category: {eventType}')
         connection = self._conn()
         await connection.execute(
             '''
@@ -178,7 +178,7 @@ class Database:
             VALUES (?, ?, ?)
             ON CONFLICT(guild_id, owner, name) DO NOTHING
             ''',
-            (guild_id, owner.lower(), name.lower()),
+            (guildId, owner.lower(), name.lower()),
         )
         await connection.execute(
             '''
@@ -187,17 +187,17 @@ class Database:
             ON CONFLICT(guild_id, owner, name, event_type) DO UPDATE SET
                 channel_id = excluded.channel_id
             ''',
-            (guild_id, owner.lower(), name.lower(), event_type, channel_id),
+            (guildId, owner.lower(), name.lower(), eventType, channelId),
         )
         await connection.commit()
 
-    async def resolve_target_channel(self, link, event_type):
+    async def resolveTargetChannel(self, link, eventType):
         async with self._conn().execute(
             '''
             SELECT channel_id FROM channel_routes
             WHERE guild_id = ? AND owner = ? AND name = ? AND event_type = ?
             ''',
-            (link.guild_id, link.owner, link.name, event_type),
+            (link.guild_id, link.owner, link.name, eventType),
         ) as cursor:
             route = await cursor.fetchone()
         if route is not None:

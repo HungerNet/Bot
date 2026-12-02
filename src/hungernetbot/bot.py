@@ -6,13 +6,13 @@ from calagoapi import Panel
 from calagoapi.extensions import enable
 from discord.ext import commands
 
-from .commands import register_commands
+from .commands import registerCommands
 from .settings import SettingsManager
 from .database import Database
-from .embeds import branded_embed, status_emoji
-from .github import create_github_router
+from .embeds import brandedEmbed, statusEmoji
+from .github import createGithubRouter
 from .github.dispatcher import GitHubDispatcher
-from .webhooks import create_bridge_webhook
+from .webhooks import createBridgeWebhook
 
 
 logger = logging.getLogger(__name__)
@@ -23,7 +23,7 @@ class HungerNetBot(commands.Bot):
         super().__init__(
             command_prefix='!',
             intents=discord.Intents.default(),
-            help_command=None,
+            helpCommand=None,
         )
         self.settings = settings
         self.database = Database(settings.database_path)
@@ -62,10 +62,10 @@ class HungerNetBot(commands.Bot):
                 )
             self.servers[server_config.name] = server
 
-        register_commands(self)
+        registerCommands(self)
         dispatcher = GitHubDispatcher(self, self.database)
-        self.bridge_webhook = create_bridge_webhook(self)
-        self.bridge_webhook.app.include_router(create_github_router(self.settings, dispatcher))
+        self.bridge_webhook = createBridgeWebhook(self)
+        self.bridge_webhook.app.include_router(createGithubRouter(self.settings, dispatcher))
         self._webhook_task = asyncio.create_task(self.bridge_webhook.start(), name='webhook-server')
 
         if self.settings.dev_guild_ids:
@@ -84,7 +84,7 @@ class HungerNetBot(commands.Bot):
             return
         self._ready_notification_sent = True
         for guild in self.guilds:
-            settings = await self.database.get_guild_settings(guild.id)
+            settings = await self.database.getGuildSettings(guild.id)
             if settings.notification_channel_id is None:
                 continue
             channel = self.get_channel(settings.notification_channel_id)
@@ -100,10 +100,10 @@ class HungerNetBot(commands.Bot):
                     continue
             if isinstance(channel, discord.abc.Messageable):
                 await channel.send(
-                    embed=branded_embed(
+                    embed=brandedEmbed(
                         'HungerNet Bot ready',
                         {
-                            'Status': f'{status_emoji(True)} Online',
+                            'Status': f'{statusEmoji(True)} Online',
                             'Commands': f'{len(self.tree.get_commands())} slash commands loaded',
                         },
                     )
