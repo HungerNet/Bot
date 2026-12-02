@@ -1,5 +1,5 @@
 run: true
-version: '1.0-dev.5'
+version: '1.0-dev.6'
 description: |
   Dev 1:
   - Initial release
@@ -11,3 +11,5 @@ description: |
   - Fix emoji parser
   Dev 5:
   - Update emoji parser to use mapres's resolver
+  Dev 6:
+  - Update egg

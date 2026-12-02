@@ -14,7 +14,7 @@
     "Python 3.13": "ghcr.io/ptero-eggs/yolks:python_3.13"
   },
   "file_denylist": [],
-  "startup": "cd /home/container && export PATH=\"/home/container/.local/bin:$PATH\" && if [[ -d /home/container/.git ]]; then APP_DIR=/home/container; elif [[ -d /home/container/Bot/.git ]]; then APP_DIR=/home/container/Bot; elif [[ -d /home/container/hungernet/.git ]]; then APP_DIR=/home/container/hungernet; else APP_DIR=$(find /home/container -mindepth 2 -maxdepth 3 -type d -name .git -printf '%h\\n' 2>/dev/null | head -n 1); if [[ -z \"$APP_DIR\" ]]; then echo '[start] No repository checkout found; run the egg installer again or reinstall the server' >&2; exit 1; fi; fi && cd \"$APP_DIR\" && if [[ \"${AUTO_UPDATE:-1}\" == \"1\" ]] && [[ -d .git ]]; then git pull --ff-only origin \"${GIT_BRANCH:-master}\" || echo '[start] git pull failed; starting the current checkout' >&2; fi && export UV_CACHE_DIR=/home/container/.cache/uv && export UV_PYTHON_DOWNLOADS=never && export UV_PROJECT_ENVIRONMENT=/home/container/.venv && uv sync --frozen --no-dev --python \"$(command -v python3)\" && exec uv run --no-sync hungernetbot",
+  "startup": "cd /home/container && export PATH=\"/home/container/.local/bin:$PATH\" && if [[ -d /home/container/.git ]]; then APP_DIR=/home/container; elif [[ -d /home/container/Bot/.git ]]; then APP_DIR=/home/container/Bot; elif [[ -d /home/container/hungernet/.git ]]; then APP_DIR=/home/container/hungernet; else APP_DIR=$(find /home/container -mindepth 2 -maxdepth 3 -type d -name .git -printf '%h\\n' 2>/dev/null | head -n 1); if [[ -z \"$APP_DIR\" ]]; then echo '[start] No repository checkout found; run the egg installer again or reinstall the server' >&2; exit 1; fi; fi && cd \"$APP_DIR\" && export DATABASE_PATH=/home/container/data/hungernetbot.sqlite3 POSTS_DIRECTORY=/home/container/data/posts && if [[ \"${AUTO_UPDATE:-1}\" == \"1\" ]] && [[ -d .git ]]; then git pull --ff-only origin \"${GIT_BRANCH:-master}\" || echo '[start] git pull failed; starting the current checkout' >&2; fi && export UV_CACHE_DIR=/home/container/.cache/uv && export UV_PYTHON_DOWNLOADS=never && export UV_PROJECT_ENVIRONMENT=/home/container/.venv && uv sync --frozen --no-dev --python \"$(command -v python3)\" && exec uv run --no-sync hungernetbot",
   "config": {
     "files": "{}",
     "startup": "{\"done\":\"Logged in as\"}",
@@ -30,16 +30,6 @@
   },
   "variables": [
     {
-      "name": "Git Repository",
-      "description": "HTTPS repository address for the HungerNet Bot source.",
-      "env_variable": "GIT_ADDRESS",
-      "default_value": "https://github.com/HungerNet/Bot.git",
-      "user_viewable": true,
-      "user_editable": false,
-      "rules": "required|string|max:500",
-      "field_type": "text"
-    },
-    {
       "name": "Git Branch",
       "description": "Branch to install and optionally auto-update.",
       "env_variable": "GIT_BRANCH",
@@ -47,26 +37,6 @@
       "user_viewable": true,
       "user_editable": true,
       "rules": "required|string|max:120",
-      "field_type": "text"
-    },
-    {
-      "name": "Git Username",
-      "description": "Only for private repositories. Used during installation and not stored in the remote URL.",
-      "env_variable": "GIT_USERNAME",
-      "default_value": "",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "nullable|string|max:120",
-      "field_type": "text"
-    },
-    {
-      "name": "Git Access Token",
-      "description": "Read-only token for private source repositories.",
-      "env_variable": "GIT_ACCESS_TOKEN",
-      "default_value": "",
-      "user_viewable": false,
-      "user_editable": true,
-      "rules": "nullable|string|max:255",
       "field_type": "text"
     },
     {
@@ -197,36 +167,6 @@
       "user_viewable": false,
       "user_editable": true,
       "rules": "required|string|min:16|max:255",
-      "field_type": "text"
-    },
-    {
-      "name": "Webhook Bind Host",
-      "description": "Bind address for the shared webhook listener. Keep 0.0.0.0 for container networking.",
-      "env_variable": "WEBHOOK_HOST",
-      "default_value": "0.0.0.0",
-      "user_viewable": true,
-      "user_editable": false,
-      "rules": "required|string|max:100",
-      "field_type": "text"
-    },
-    {
-      "name": "Database Path",
-      "description": "Persistent SQLite path. The default is under the data directory.",
-      "env_variable": "DATABASE_PATH",
-      "default_value": "/home/container/data/hungernetbot.sqlite3",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "required|string|max:500",
-      "field_type": "text"
-    },
-    {
-      "name": "Posts Directory",
-      "description": "Persistent directory containing user-created .md and .yaml post files.",
-      "env_variable": "POSTS_DIRECTORY",
-      "default_value": "/home/container/data/posts",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "required|string|max:500",
       "field_type": "text"
     },
     {
