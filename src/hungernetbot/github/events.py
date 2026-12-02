@@ -146,7 +146,7 @@ def _build_push(payload):
         lines.append(f'{_truncate(message, 90)} · [`{sha}`]({url})')
     if len(commits) > 10:
         lines.append(f'And {len(commits) - 10} more commit(s)')
-    embed = _base_embed(payload, label, payload.get('compare'), color, '\n'.join(lines) or None)
+    embed = _base_embed(payload, label, None, color, '\n'.join(lines) or None)
     return embed, False
 
 
