@@ -28,7 +28,7 @@ The bot reads configuration from environment variables. Secrets are never stored
 | `POSTS_DIRECTORY` | No | Named post directory; defaults to `./posts`. |
 | `DEV_GUILD_IDS` | No | Comma-separated guild IDs for immediate slash command sync. |
 
-Set these variables in the process environment or your deployment platform. Copy `data/config.yaml.example` to `data/config.yaml` and define at least one server.
+Set these variables in the process environment or your deployment platform. On first startup, the bot creates `data/config.yaml` from the packaged example. Edit that file and restart the bot.
 
 ```yaml
 servers:
@@ -43,7 +43,7 @@ servers:
       token-secret: replace-with-hungerbridge-secret
 ```
 
-The `name` is the Discord command root and must be lowercase, unique, 1-32 characters, and valid Discord command syntax. The `description` is shown in Discord, `display-name` is used in embeds, and `address` is optional. Bot startup fails if `data/config.yaml` is missing or invalid.
+The `name` is the Discord command root and must be lowercase, unique, 1-32 characters, and valid Discord command syntax. The `description` is shown in Discord, `display-name` is used in embeds, and `address` is optional. Bot startup fails if the generated `data/config.yaml` is invalid.
 
 For Calagopus, allocate one `SERVER_PORT`. Both webhook routes share it: `/github/webhook` for GitHub and `/webhook` for HungerBridge.
 

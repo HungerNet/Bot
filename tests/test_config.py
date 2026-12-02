@@ -19,14 +19,13 @@ def test_settings_require_yaml_server_config(monkeypatch, tmp_path):
     for key, value in values.items():
         monkeypatch.setenv(key, value)
 
-    monkeypatch.chdir(tmp_path)
-
-    with pytest.raises(ValueError, match='Server configuration file does not exist'):
-        Settings.from_environment()
-
-    (tmp_path / 'config.yaml').write_text('''servers:\n  - name: smp\n    calagopus:\n      server-id: smp-id\n    hungerbridge:\n      url: https://smp.example.test\n      token-id: root\n      token-secret: secret\n''', encoding='utf-8')
+    data_directory = tmp_path / 'data'
+    monkeypatch.setenv('DATABASE_PATH', str(data_directory / 'bot.sqlite3'))
 
     settings = Settings.from_environment()
+
+    assert (data_directory / 'config.yaml').is_file()
+    assert [server.name for server in settings.servers] == ['smp']
 
     assert settings.discord_token == 'test-token'
     assert settings.servers[0].name == 'smp'
@@ -34,7 +33,7 @@ def test_settings_require_yaml_server_config(monkeypatch, tmp_path):
     assert settings.servers[0].address is None
     assert settings.webhook_port == 24500
     assert settings.dev_guild_ids == [21, 22]
-    assert settings.database_path == tmp_path / 'bot.sqlite3'
+    assert settings.database_path == data_directory / 'bot.sqlite3'
     assert settings.posts_directory == tmp_path / 'posts'
 
     monkeypatch.setenv('WEBHOOK_PORT', '30004')

@@ -1,5 +1,5 @@
 run: true
-version: '1.0-dev.9'
+version: '1.0-dev.10'
 description: |
   Dev 1:
   - Initial release
@@ -19,3 +19,5 @@ description: |
   - Overhauled server configuration
   Dev 9:
   - Use mapres datamap and configloader
+  Dev 10:
+  - Autogenerate config file

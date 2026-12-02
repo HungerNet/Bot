@@ -1,6 +1,7 @@
 import os
 import re
 from dataclasses import dataclass
+from importlib.resources import files
 from pathlib import Path
 from typing import Optional
 
@@ -75,7 +76,9 @@ class Settings:
 
         config_path = values['database_path'].parent / 'config.yaml'
         if not config_path.is_file():
-            raise ValueError(f'Server configuration file does not exist: {config_path}')
+            config_path.parent.mkdir(parents=True, exist_ok=True)
+            example = files('hungernetbot').joinpath('config.yaml.example')
+            config_path.write_text(example.read_text(encoding='utf-8'), encoding='utf-8')
         values['servers'] = cls._read_servers(config_path)
 
         return cls(**values)
