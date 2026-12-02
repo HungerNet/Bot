@@ -156,7 +156,7 @@
       "default_value": "",
       "user_viewable": true,
       "user_editable": true,
-      "rules": "required|integer|min:1",
+      "rules": "required|string|regex:/^[0-9]{17,20}$/",
       "field_type": "text"
     },
     {
@@ -166,7 +166,7 @@
       "default_value": "",
       "user_viewable": true,
       "user_editable": true,
-      "rules": "required|integer|min:1",
+      "rules": "required|string|regex:/^[0-9]{17,20}$/",
       "field_type": "text"
     },
     {
@@ -176,7 +176,7 @@
       "default_value": "",
       "user_viewable": true,
       "user_editable": true,
-      "rules": "required|integer|min:1",
+      "rules": "required|string|regex:/^[0-9]{17,20}$/",
       "field_type": "text"
     },
     {
