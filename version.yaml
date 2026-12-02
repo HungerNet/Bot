@@ -1,5 +1,5 @@
 run: true
-version: '1.0-dev.6'
+version: '1.0-dev.7'
 description: |
   Dev 1:
   - Initial release
@@ -13,3 +13,5 @@ description: |
   - Update emoji parser to use mapres's resolver
   Dev 6:
   - Update egg
+  Dev 7:
+  - Don't show commands in console

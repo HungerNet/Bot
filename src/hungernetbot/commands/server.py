@@ -128,7 +128,7 @@ def register_server_commands(bot):
             await _deny(interaction, bot)
             return
         try:
-            output = await asyncio.to_thread(bot.server.sendCommand, command, show_console=True)
+            output = await asyncio.to_thread(bot.server.sendCommand, command, show_console=False)
         except Exception as exc:
             output = f'Error: {exc}'
         output_text = truncate(output or 'No output', 900)
