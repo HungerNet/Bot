@@ -34,3 +34,5 @@ description: |
     - Internal functions remain `_snake_case`
   Alpha 2:
   - Updated push event embed style
+  Alpha 3:
+  - Added `/github category` command

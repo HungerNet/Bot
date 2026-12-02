@@ -36,6 +36,8 @@ class GitHubDispatcher:
         delivered = 0
         for link in links:
             try:
+                if not await self.database.isGuildCategoryEnabled(link.guild_id, category):
+                    continue
                 guild_settings = await self.database.getGuildSettings(link.guild_id)
                 _, guild_embed = buildEventEmbed(event, payload, guild_settings.owner_user_id)
                 if guild_embed is None:

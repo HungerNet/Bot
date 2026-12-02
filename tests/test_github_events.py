@@ -1,6 +1,9 @@
+import asyncio
 import hashlib
 import hmac
+from types import SimpleNamespace
 
+from hungernetbot.github.dispatcher import GitHubDispatcher
 from hungernetbot.github.events import buildEventEmbed
 from hungernetbot.github.security import verifySignature
 
@@ -71,3 +74,35 @@ def testFailedWorkflowShowsOwnerLabelWhenUnset():
 
     assert category == 'ci'
     assert embed.description == 'OWNER'
+
+
+def testDispatcherSkipsCategoryDisabledForGuild():
+    class FakeDatabase:
+        settings_requested = False
+
+        async def findRepoLinks(self, owner, name):
+            return [SimpleNamespace(guild_id=10)]
+
+        async def isGuildCategoryEnabled(self, guild_id, category):
+            return False
+
+        async def getGuildSettings(self, guild_id):
+            self.settings_requested = True
+            raise AssertionError('Disabled categories must be skipped before loading guild settings.')
+
+    async def verify():
+        database = FakeDatabase()
+        dispatcher = GitHubDispatcher(None, database)
+        delivered = await dispatcher.handle(
+            'issues',
+            {
+                'action': 'opened',
+                'repository': {'name': 'demo', 'owner': {'login': 'owner'}},
+                'issue': {'number': 1, 'title': 'A useful issue'},
+            },
+        )
+
+        assert delivered == 0
+        assert database.settings_requested is False
+
+    asyncio.run(verify())

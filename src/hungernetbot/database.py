@@ -37,6 +37,13 @@ CREATE TABLE IF NOT EXISTS channel_routes (
     channel_id INTEGER NOT NULL,
     PRIMARY KEY (guild_id, owner, name, event_type)
 );
+
+CREATE TABLE IF NOT EXISTS guild_github_categories (
+    guild_id INTEGER NOT NULL,
+    event_type TEXT NOT NULL,
+    enabled INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, event_type)
+);
 '''
 
 
@@ -190,6 +197,30 @@ class Database:
             (guildId, owner.lower(), name.lower(), eventType, channelId),
         )
         await connection.commit()
+
+    async def setGuildCategoryEnabled(self, guildId, eventType, enabled):
+        if eventType not in EVENT_CATEGORIES:
+            raise ValueError(f'Unknown GitHub event category: {eventType}')
+        await self._conn().execute(
+            '''
+            INSERT INTO guild_github_categories (guild_id, event_type, enabled)
+            VALUES (?, ?, ?)
+            ON CONFLICT(guild_id, event_type) DO UPDATE SET
+                enabled = excluded.enabled
+            ''',
+            (guildId, eventType, int(enabled)),
+        )
+        await self._conn().commit()
+
+    async def isGuildCategoryEnabled(self, guildId, eventType):
+        if eventType not in EVENT_CATEGORIES:
+            raise ValueError(f'Unknown GitHub event category: {eventType}')
+        async with self._conn().execute(
+            'SELECT enabled FROM guild_github_categories WHERE guild_id = ? AND event_type = ?',
+            (guildId, eventType),
+        ) as cursor:
+            row = await cursor.fetchone()
+        return bool(row['enabled']) if row is not None else True
 
     async def resolveTargetChannel(self, link, eventType):
         async with self._conn().execute(

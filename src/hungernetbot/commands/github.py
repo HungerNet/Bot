@@ -80,6 +80,31 @@ def registerGithubCommands(bot):
         embed.set_footer(text=f'{len(repositories)} linked')
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
+    @group.command(name='category', description='Enable or disable a GitHub event category for this server.')
+    @app_commands.describe(
+        category='GitHub event category',
+        enabled='Whether this category should be delivered to this server',
+    )
+    @app_commands.choices(category=[app_commands.Choice(name=value.title(), value=value) for value in EVENT_CATEGORIES])
+    @app_commands.default_permissions(manage_guild=True)
+    @app_commands.guild_only()
+    async def category(interaction: discord.Interaction, category: app_commands.Choice[str], enabled: bool):
+        if not await _require_manage_server(interaction):
+            return
+        await bot.database.setGuildCategoryEnabled(interaction.guild_id, category.value, enabled)
+        status = 'enabled' if enabled else 'disabled'
+        await interaction.response.send_message(
+            embed=brandedEmbed(
+                ':schedule_check: GitHub category updated',
+                {
+                    'Category': category.value,
+                    'Status': status,
+                    'Scope': 'All linked repositories in this server',
+                },
+            ),
+            ephemeral=True,
+        )
+
     @group.command(name='route', description='Route one GitHub event category to a channel.')
     @app_commands.describe(repository='owner/name or a GitHub URL', category='GitHub event category', channel='Destination channel')
     @app_commands.choices(category=[app_commands.Choice(name=value.title(), value=value) for value in EVENT_CATEGORIES])

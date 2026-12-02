@@ -55,3 +55,22 @@ def testGuildSettingsAreIsolatedAndOptional(tmp_path):
         await database.close()
 
     asyncio.run(verify())
+
+
+def testGithubCategoriesDefaultEnabledAndCanBeToggledPerGuild(tmp_path):
+    async def verify():
+        database = Database(tmp_path / 'categories.sqlite3')
+        await database.connect()
+
+        assert await database.isGuildCategoryEnabled(10, 'issues') is True
+        assert await database.isGuildCategoryEnabled(20, 'issues') is True
+
+        await database.setGuildCategoryEnabled(10, 'issues', False)
+        assert await database.isGuildCategoryEnabled(10, 'issues') is False
+        assert await database.isGuildCategoryEnabled(20, 'issues') is True
+
+        await database.setGuildCategoryEnabled(10, 'issues', True)
+        assert await database.isGuildCategoryEnabled(10, 'issues') is True
+        await database.close()
+
+    asyncio.run(verify())
