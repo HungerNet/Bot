@@ -125,10 +125,19 @@ class Settings:
             bridge_token_secret = bridge_values[2]
             if isinstance(bridge_token_secret, int):
                 bridge_token_secret = str(bridge_token_secret).zfill(64)
-            if not isinstance(bridge_token_secret, str) or not re.fullmatch(r'[0-9A-Fa-f]{64}', bridge_token_secret):
+            if not isinstance(bridge_token_secret, str):
                 raise ValueError(
-                    f'{label}.hungerbridge.token-secret must be the 64 hexadecimal characters '
-                    'from the HungerBridge token pickup'
+                    f'{label}.hungerbridge.token-secret must be a quoted 64-character hexadecimal string '
+                    f'(got {type(bridge_token_secret).__name__})'
+                )
+            if len(bridge_token_secret) != 64:
+                raise ValueError(
+                    f'{label}.hungerbridge.token-secret must contain exactly 64 hexadecimal characters '
+                    f'(got {len(bridge_token_secret)} characters)'
+                )
+            if not re.fullmatch(r'[0-9A-Fa-f]{64}', bridge_token_secret):
+                raise ValueError(
+                    f'{label}.hungerbridge.token-secret contains characters outside hexadecimal (0-9, A-F)'
                 )
             if set(bridge_token_secret) == {'0'}:
                 raise ValueError(
