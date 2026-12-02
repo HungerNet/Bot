@@ -1,5 +1,5 @@
 run: true
-version: '1.0-dev.12'
+version: '1.0-dev.13'
 description: |
   Dev 1:
   - Initial release
@@ -23,3 +23,5 @@ description: |
   - Autogenerate config file
   Dev 11-12:
   - Fix
+  Dev 13:
+  - Consistency fixes

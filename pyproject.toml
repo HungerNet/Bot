@@ -68,4 +68,4 @@ include = ["hungernetbot*"]
 include-package-data = true
 
 [tool.setuptools.package-data]
-hungernetbot = ["*.yaml", "*.yaml.example"]
+hungernetbot = ["*.yaml", "*.yaml.example", "defaultconfigs/*.yaml"]

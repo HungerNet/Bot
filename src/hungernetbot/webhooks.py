@@ -2,8 +2,9 @@ import logging
 
 import discord
 from hungercore.webhook import WebhookServer
+from mapres import res
 
-from .embeds import branded_embed, resolve_emojis as res, truncate
+from .embeds import branded_embed, truncate
 
 
 logger = logging.getLogger(__name__)
@@ -59,46 +60,40 @@ def create_bridge_webhook(bot):
                 )
 
     async def restart_action_sent(data):
-        emoji = ':bolt_blue:'
         await send_notification(
-            f'{emoji} Restart action sent',
+            res(':bolt_blue: Restart action sent'),
             {'Server': data.get('server', 'Unknown server'), 'Details': 'A restart command was issued.'},
         )
 
     async def server_back_online(data):
-        emoji = ':status_online:'
         await send_notification(
-            f'{emoji} Server back online',
+            res(':status_online: Server back online'),
             {'Server': data.get('server', 'Unknown server'), 'Status': 'The server is back online.'},
         )
 
     async def server_failed_restart(data):
-        emoji = ':status_warning:'
         await send_notification(
-            f'{emoji} Server restart failed',
+            res(':status_warning: Server restart failed'),
             {'Server': data.get('server', 'Unknown server'), 'Status': 'The server failed to restart.'},
             alert_owner=True,
         )
 
     async def restart_scheduled(data):
-        emoji = ':clock_white:'
         await send_notification(
-            f'{emoji} Restart scheduled',
+            res(':clock_white: Restart scheduled'),
             {'Server': data.get('server', 'Unknown server'), 'Scheduled time': data.get('time', 'Unknown time')},
         )
 
     async def validation_failed(data):
-        emoji = ':shield_alert:'
         await send_notification(
-            f'{emoji} Validation failed',
+            res(':shield_alert: Validation failed'),
             {'Server': data.get('server', 'Unknown server'), 'Status': 'Panel or server is unreachable.'},
             alert_owner=True,
         )
 
     async def unexpected_error(data):
-        emoji = ':circle_alert:'
         await send_notification(
-            f'{emoji} Unexpected error',
+            res(':circle_alert: Unexpected error'),
             {
                 'Server': data.get('server', 'Unknown server'),
                 'Error': truncate(data.get('error', 'No traceback provided'), 1800),
@@ -107,16 +102,14 @@ def create_bridge_webhook(bot):
         )
 
     async def sampling_failed(data):
-        emoji = ':stats_blue:'
         await send_notification(
-            f'{emoji} Sampling error',
+            res(':stats_blue: Sampling error'),
             {'Server': data.get('server', 'Unknown server'), 'Error': 'The API returned invalid values.'},
         )
 
     async def unknown_event(data):
-        emoji = ':circle_question_red:'
         await send_notification(
-            f'{emoji} Unknown event',
+            res(':circle_question_red: Unknown event'),
             {'Event': data.get('event', 'unknown'), 'Details': 'This event type is unrecognized.'},
             alert_owner=True,
         )

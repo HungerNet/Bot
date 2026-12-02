@@ -7,7 +7,7 @@ from calagoapi.extensions import enable
 from discord.ext import commands
 
 from .commands import register_commands
-from .config import Settings
+from .settings import SettingsManager
 from .database import Database
 from .embeds import branded_embed, status_emoji
 from .github import create_github_router
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 class HungerNetBot(commands.Bot):
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: SettingsManager):
         super().__init__(
             command_prefix='!',
             intents=discord.Intents.default(),

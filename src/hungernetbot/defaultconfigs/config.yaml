@@ -1,0 +1,12 @@
+servers:
+  - name: server
+    description: My Minecraft Server
+    display-name: Server
+    
+    calagopus:
+      server-id: CHANGE_ME
+
+    hungerbridge:
+      url: https://api.example.com
+      token-id: CHANGE_ME
+      token-secret: CHANGE_ME

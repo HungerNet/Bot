@@ -2,8 +2,9 @@ import asyncio
 
 import discord
 from discord import app_commands
+from mapres import res
 
-from ..embeds import branded_embed, resolve_emojis as res, status_emoji, truncate
+from ..embeds import branded_embed, status_emoji, truncate
 
 
 async def _authorized(interaction, bot):

@@ -28,7 +28,7 @@ The bot reads configuration from environment variables. Secrets are never stored
 | `POSTS_DIRECTORY` | No | Named post directory; defaults to `./posts`. |
 | `DEV_GUILD_IDS` | No | Comma-separated guild IDs for immediate slash command sync. |
 
-Set these variables in the process environment or your deployment platform. On first startup, the bot creates `data/config.yaml` from the packaged example. Edit that file and restart the bot.
+Set these variables in the process environment or your deployment platform. On first startup, MapRes `loadConfig` creates `data/config.yaml` from `defaultconfigs/config.yaml`. It does not overwrite an existing file. Edit that file and restart the bot.
 
 ```yaml
 servers:

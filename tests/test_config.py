@@ -1,6 +1,8 @@
 import pytest
 
-from hungernetbot.config import Settings
+from hungernetbot.config import EnvironmentSettings
+from hungernetbot.settings import SettingsManager
+from hungernetbot.configmanager import ServerConfigManager
 
 
 def test_settings_require_yaml_server_config(monkeypatch, tmp_path):
@@ -22,22 +24,16 @@ def test_settings_require_yaml_server_config(monkeypatch, tmp_path):
     data_directory = tmp_path / 'data'
     monkeypatch.setenv('DATABASE_PATH', str(data_directory / 'bot.sqlite3'))
 
-    settings = Settings.from_environment()
-
-    assert (data_directory / 'config.yaml').is_file()
-    assert [server.name for server in settings.servers] == ['smp']
+    settings = EnvironmentSettings.from_environment()
 
     assert settings.discord_token == 'test-token'
-    assert settings.servers[0].name == 'smp'
-    assert settings.servers[0].display_name == 'smp'
-    assert settings.servers[0].address is None
     assert settings.webhook_port == 24500
     assert settings.dev_guild_ids == [21, 22]
     assert settings.database_path == data_directory / 'bot.sqlite3'
     assert settings.posts_directory == tmp_path / 'posts'
 
     monkeypatch.setenv('WEBHOOK_PORT', '30004')
-    assert Settings.from_environment().webhook_port == 30004
+    assert EnvironmentSettings.from_environment().webhook_port == 30004
 
 
 def test_settings_load_multiple_servers_from_yaml(monkeypatch, tmp_path):
@@ -73,7 +69,7 @@ servers:
     monkeypatch.setenv('GITHUB_WEBHOOK_SECRET', 'github-webhook')
     monkeypatch.setenv('DATABASE_PATH', str(data_directory / 'bot.sqlite3'))
 
-    settings = Settings.from_environment()
+    settings = SettingsManager()
 
     assert [server.name for server in settings.servers] == ['smp', 'dev']
     assert settings.servers[0].description == 'Survival Multiplayer Server'
@@ -104,4 +100,4 @@ def test_settings_reject_invalid_hungerbridge_secret(monkeypatch, tmp_path):
     monkeypatch.setenv('DATABASE_PATH', str(data_directory / 'bot.sqlite3'))
 
     with pytest.raises(ValueError, match='64 hexadecimal characters'):
-        Settings.from_environment()
+        SettingsManager()
