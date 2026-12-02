@@ -4,17 +4,23 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-import yaml
+from mapres import DataMap, datamap
+from mapres.configloader import loadConfig
 
 
-@dataclass
-class ServerSettings:
-    name: str
-    description: str
-    server_id: str
-    bridge_url: str
-    bridge_token_id: str
-    bridge_token_secret: str
+@datamap.config
+class ServerConfigRoot(DataMap):
+    servers: list = 'servers'
+
+
+@datamap.config
+class ServerSettings(DataMap):
+    name: str = ''
+    description: str = ''
+    server_id: str = ''
+    bridge_url: str = ''
+    bridge_token_id: str = ''
+    bridge_token_secret: str = ''
     address: Optional[str] = None
     display_name: Optional[str] = None
 
@@ -77,18 +83,18 @@ class Settings:
     @staticmethod
     def _read_servers(config_path):
         try:
-            with config_path.open(encoding='utf-8') as config_file:
-                data = yaml.safe_load(config_file)
-        except (OSError, yaml.YAMLError) as exc:
+            loaded = loadConfig(ServerConfigRoot, runtime_path=str(config_path))
+        except Exception as exc:
             raise ValueError(f'Could not read server configuration {config_path}: {exc}') from exc
 
-        if not isinstance(data, dict) or not isinstance(data.get('servers'), list) or not data['servers']:
+        data = loaded.servers
+        if not isinstance(data, list) or not data:
             raise ValueError(f'{config_path} must contain a non-empty servers list')
 
         servers = []
         names = set()
         reserved_names = {'github', 'settings', 'post', 'ping', 'help'}
-        for index, entry in enumerate(data['servers']):
+        for index, entry in enumerate(data):
             label = f'{config_path} servers[{index}]'
             if not isinstance(entry, dict):
                 raise ValueError(f'{label} must be a mapping')
