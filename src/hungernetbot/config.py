@@ -122,6 +122,19 @@ class Settings:
                 raise ValueError(f'{label}.calagopus.server-id is required')
             if any(not isinstance(value, str) or not value.strip() for value in bridge_values):
                 raise ValueError(f'{label}.hungerbridge url, token-id, and token-secret are required')
+            bridge_token_secret = bridge_values[2]
+            if isinstance(bridge_token_secret, int):
+                bridge_token_secret = str(bridge_token_secret).zfill(64)
+            if not isinstance(bridge_token_secret, str) or not re.fullmatch(r'[0-9A-Fa-f]{64}', bridge_token_secret):
+                raise ValueError(
+                    f'{label}.hungerbridge.token-secret must be the 64 hexadecimal characters '
+                    'from the HungerBridge token pickup'
+                )
+            if set(bridge_token_secret) == {'0'}:
+                raise ValueError(
+                    f'{label}.hungerbridge.token-secret is still the generated placeholder; '
+                    'replace it with the 64 hexadecimal characters from the HungerBridge token pickup'
+                )
 
             description = entry.get('description', f'Manage the {name} Minecraft server.')
             if not isinstance(description, str) or not description.strip() or len(description) > 100:
@@ -138,7 +151,7 @@ class Settings:
                 server_id=server_id,
                 bridge_url=bridge_values[0],
                 bridge_token_id=bridge_values[1],
-                bridge_token_secret=bridge_values[2],
+                bridge_token_secret=bridge_token_secret,
                 address=address,
                 display_name=display_name,
             ))

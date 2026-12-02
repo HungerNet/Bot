@@ -7,4 +7,4 @@ servers:
     hungerbridge:
       url: https://smp.example.com
       token-id: root
-      token-secret: replace-with-hungerbridge-secret
+      token-secret: "0000000000000000000000000000000000000000000000000000000000000000"

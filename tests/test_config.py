@@ -54,7 +54,7 @@ servers:
     hungerbridge:
       url: https://smp.example.test
       token-id: root
-      token-secret: smp-secret
+      token-secret: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   - name: dev
     description: Development Server
     calagopus:
@@ -62,7 +62,7 @@ servers:
     hungerbridge:
       url: https://dev.example.test
       token-id: root
-      token-secret: dev-secret
+      token-secret: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 ''',
         encoding='utf-8',
     )
@@ -78,4 +78,30 @@ servers:
     assert [server.name for server in settings.servers] == ['smp', 'dev']
     assert settings.servers[0].description == 'Survival Multiplayer Server'
     assert settings.servers[0].server_id == 'smp-id'
-    assert settings.servers[1].bridge_token_secret == 'dev-secret'
+    assert settings.servers[1].bridge_token_secret == 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+
+
+def test_settings_reject_invalid_hungerbridge_secret(monkeypatch, tmp_path):
+    data_directory = tmp_path / 'data'
+    data_directory.mkdir()
+    (data_directory / 'config.yaml').write_text(
+        '''servers:
+  - name: smp
+    calagopus:
+      server-id: smp-id
+    hungerbridge:
+      url: https://smp.example.test
+      token-id: root
+      token-secret: not-a-64-character-secret
+''',
+        encoding='utf-8',
+    )
+    monkeypatch.setenv('DISCORD_TOKEN', 'test-token')
+    monkeypatch.setenv('PANEL_URL', 'https://panel.example.test')
+    monkeypatch.setenv('PANEL_API_KEY', 'test-api-key')
+    monkeypatch.setenv('BRIDGE_WEBHOOK_TOKEN', 'bridge-webhook')
+    monkeypatch.setenv('GITHUB_WEBHOOK_SECRET', 'github-webhook')
+    monkeypatch.setenv('DATABASE_PATH', str(data_directory / 'bot.sqlite3'))
+
+    with pytest.raises(ValueError, match='64 hexadecimal characters'):
+        Settings.from_environment()
