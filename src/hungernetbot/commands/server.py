@@ -84,38 +84,39 @@ def _register_server_group(bot, server_config, server):
             embed=branded_embed(f'{status_emoji(online)} {display_name}', {'Status': 'Online' if online else 'Offline'})
         )
 
-    @group.command(name='players', description=f'List players on {display_name}.')
-    async def players(interaction: discord.Interaction):
-        await interaction.response.defer(thinking=True)
+    if server_config.minecraft_server:
+        @group.command(name='players', description=f'List players on {display_name}.')
+        async def players(interaction: discord.Interaction):
+            await interaction.response.defer(thinking=True)
 
-        def read_players():
-            count = server.bridge.getPlayerCount()
-            result = server.bridge.getPlayers()
-            if isinstance(result, dict):
-                result = result.get('players', [])
-            if isinstance(result, list):
-                names = [
-                    player.get('name', str(player)) if isinstance(player, dict) else str(player)
-                    for player in result
-                ]
-            else:
-                names = [str(result)] if result else []
-            return count, names
+            def read_players():
+                count = server.bridge.getPlayerCount()
+                result = server.bridge.getPlayers()
+                if isinstance(result, dict):
+                    result = result.get('players', [])
+                if isinstance(result, list):
+                    names = [
+                        player.get('name', str(player)) if isinstance(player, dict) else str(player)
+                        for player in result
+                    ]
+                else:
+                    names = [str(result)] if result else []
+                return count, names
 
-        try:
-            count, names = await asyncio.to_thread(read_players)
-        except Exception as exc:
+            try:
+                count, names = await asyncio.to_thread(read_players)
+            except Exception as exc:
+                await interaction.followup.send(
+                    embed=branded_embed(':circle_alert: Players unavailable', {'Error': truncate(exc, 1000)}),
+                    ephemeral=True,
+                )
+                return
             await interaction.followup.send(
-                embed=branded_embed(':circle_alert: Players unavailable', {'Error': truncate(exc, 1000)}),
-                ephemeral=True,
+                embed=branded_embed(
+                    f':players: {display_name} players',
+                    {'Count': str(count), 'Players': '\n'.join(names) if names else 'No players online.'},
+                )
             )
-            return
-        await interaction.followup.send(
-            embed=branded_embed(
-                f':players: {display_name} players',
-                {'Count': str(count), 'Players': '\n'.join(names) if names else 'No players online.'},
-            )
-        )
 
     @group.command(name='power', description=f'Open power controls for {display_name}.')
     @app_commands.describe(action='Optional action to perform immediately')
@@ -176,50 +177,51 @@ def _register_server_group(bot, server_config, server):
             ephemeral=True,
         )
 
-    @admin_group.command(name='statistics', description=f'Show statistics for {display_name}.')
-    async def statistics(interaction: discord.Interaction):
-        await interaction.response.defer(thinking=True, ephemeral=True)
-        if not await _authorized(interaction, bot):
-            await _deny(interaction, bot)
-            return
+    if server_config.minecraft_server:
+        @admin_group.command(name='statistics', description=f'Show statistics for {display_name}.')
+        async def statistics(interaction: discord.Interaction):
+            await interaction.response.defer(thinking=True, ephemeral=True)
+            if not await _authorized(interaction, bot):
+                await _deny(interaction, bot)
+                return
 
-        def read_statistics():
-            server.refresh()
-            return {
-                'status': server.getStatus(),
-                'RAM': server.getRAM(gb=True),
-                'CPU': server.getCPU(),
-                'Disk': server.getDisk(gb=True),
-                'Network in': server.getNetworkIn(),
-                'Network out': server.getNetworkOut(),
-                'Uptime': server.getUptime(formatted=True),
-                'TPS': server.bridge.getTPS('1m'),
-            }
+            def read_statistics():
+                server.refresh()
+                return {
+                    'status': server.getStatus(),
+                    'RAM': server.getRAM(gb=True),
+                    'CPU': server.getCPU(),
+                    'Disk': server.getDisk(gb=True),
+                    'Network in': server.getNetworkIn(),
+                    'Network out': server.getNetworkOut(),
+                    'Uptime': server.getUptime(formatted=True),
+                    'TPS': server.bridge.getTPS('1m'),
+                }
 
-        try:
-            stats = await asyncio.to_thread(read_statistics)
-        except Exception as exc:
+            try:
+                stats = await asyncio.to_thread(read_statistics)
+            except Exception as exc:
+                await interaction.followup.send(
+                    embed=branded_embed(':circle_alert: Statistics unavailable', {'Error': truncate(exc, 1000)}),
+                    ephemeral=True,
+                )
+                return
+
             await interaction.followup.send(
-                embed=branded_embed(':circle_alert: Statistics unavailable', {'Error': truncate(exc, 1000)}),
+                embed=branded_embed(
+                    f':statistics: {display_name} statistics',
+                    {
+                        f'{status_emoji(stats["status"] == "running")} Status': stats['status'],
+                        ':statistics: CPU': f"{stats['CPU']}%",
+                        'RAM': f"{stats['RAM']} GiB",
+                        'Disk': f"{stats['Disk']} GiB",
+                        'Network': f"In {stats['Network in']} MiB · Out {stats['Network out']} MiB",
+                        'Uptime': str(stats['Uptime']),
+                        'TPS (1m)': str(stats['TPS']),
+                    },
+                ),
                 ephemeral=True,
             )
-            return
-
-        await interaction.followup.send(
-            embed=branded_embed(
-                f':statistics: {display_name} statistics',
-                {
-                    f'{status_emoji(stats["status"] == "running")} Status': stats['status'],
-                    ':statistics: CPU': f"{stats['CPU']}%",
-                    'RAM': f"{stats['RAM']} GiB",
-                    'Disk': f"{stats['Disk']} GiB",
-                    'Network': f"In {stats['Network in']} MiB · Out {stats['Network out']} MiB",
-                    'Uptime': str(stats['Uptime']),
-                    'TPS (1m)': str(stats['TPS']),
-                },
-            ),
-            ephemeral=True,
-        )
 
     group.add_command(admin_group)
     bot.tree.add_command(group)

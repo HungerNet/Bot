@@ -45,20 +45,20 @@ def test_settings_load_multiple_servers_from_yaml(monkeypatch, tmp_path):
 servers:
   - name: smp
     description: Survival Multiplayer Server
-    calagopus:
-      server-id: smp-id
-    hungerbridge:
-      url: https://smp.example.test
-      token-id: root
-      token-secret: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    display-name: SMP
+    server-id: smp-id
+    minecraft-server:
+      server-ip: smp.example.test
+      server-port: 25565
+      hungerbridge:
+        url: https://smp.example.test
+        token-id: root
+        token-secret: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   - name: dev
     description: Development Server
-    calagopus:
-      server-id: dev-id
-    hungerbridge:
-      url: https://dev.example.test
-      token-id: root
-      token-secret: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    display-name: Dev
+    server-id: dev-id
+    minecraft-server: false
 ''',
         encoding='utf-8',
     )
@@ -74,7 +74,10 @@ servers:
     assert [server.name for server in settings.servers] == ['smp', 'dev']
     assert settings.servers[0].description == 'Survival Multiplayer Server'
     assert settings.servers[0].server_id == 'smp-id'
-    assert settings.servers[1].bridge_token_secret == 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+    assert settings.servers[0].minecraft_server is True
+    assert settings.servers[0].server_ip == 'smp.example.test'
+    assert settings.servers[1].minecraft_server is False
+    assert settings.servers[1].bridge_url is None
 
 
 def test_settings_reject_invalid_hungerbridge_secret(monkeypatch, tmp_path):
@@ -83,12 +86,14 @@ def test_settings_reject_invalid_hungerbridge_secret(monkeypatch, tmp_path):
     (data_directory / 'config.yaml').write_text(
         '''servers:
   - name: smp
-    calagopus:
-      server-id: smp-id
-    hungerbridge:
-      url: https://smp.example.test
-      token-id: root
-      token-secret: not-a-64-character-secret
+    server-id: smp-id
+    minecraft-server:
+      server-ip: smp.example.test
+      server-port: 25565
+      hungerbridge:
+        url: https://smp.example.test
+        token-id: root
+        token-secret: not-a-64-character-secret
 ''',
         encoding='utf-8',
     )

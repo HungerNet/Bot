@@ -1,5 +1,5 @@
 run: true
-version: '1.0-dev.13'
+version: '1.0-dev.14'
 description: |
   Dev 1:
   - Initial release
@@ -25,3 +25,5 @@ description: |
   - Fix
   Dev 13:
   - Consistency fixes
+  Dev 14:
+  - Improved config

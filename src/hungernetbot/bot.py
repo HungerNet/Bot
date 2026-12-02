@@ -43,15 +43,23 @@ class HungerNetBot(commands.Bot):
             name='HungerNet Panel',
         )
         for server_config in self.settings.servers:
-            server = await asyncio.to_thread(
-                self.panel.minecraft.getServer,
-                server_config.server_id,
-                name=server_config.display_name or server_config.description,
-                address=server_config.address,
-                bridge_url=server_config.bridge_url,
-                bridge_token_id=server_config.bridge_token_id,
-                bridge_token_secret=server_config.bridge_token_secret,
-            )
+            if server_config.minecraft_server:
+                address = f'{server_config.server_ip}:{server_config.server_port}'
+                server = await asyncio.to_thread(
+                    self.panel.minecraft.getServer,
+                    server_config.server_id,
+                    name=server_config.display_name or server_config.description,
+                    address=address,
+                    bridge_url=server_config.bridge_url,
+                    bridge_token_id=server_config.bridge_token_id,
+                    bridge_token_secret=server_config.bridge_token_secret,
+                )
+            else:
+                server = await asyncio.to_thread(
+                    self.panel.servers.getServer,
+                    server_config.server_id,
+                    name=server_config.display_name or server_config.description,
+                )
             self.servers[server_config.name] = server
 
         register_commands(self)

@@ -16,12 +16,14 @@ class ServerConfig:
 class ServerSettings:
     name: str = ''
     description: str = ''
-    server_id: str = ''
-    bridge_url: str = ''
-    bridge_token_id: str = ''
-    bridge_token_secret: str = ''
-    address: Optional[str] = None
     display_name: Optional[str] = None
+    server_id: str = ''
+    minecraft_server: bool = False
+    server_ip: Optional[str] = None
+    server_port: Optional[int] = None
+    bridge_url: Optional[str] = None
+    bridge_token_id: Optional[str] = None
+    bridge_token_secret: Optional[str] = None
 
 
 class fallbacks:

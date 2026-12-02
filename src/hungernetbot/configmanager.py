@@ -37,41 +37,57 @@ class ServerConfigManager:
                 raise ValueError(f'{label}.name is duplicated or conflicts with an existing command: {name}')
             names.add(name)
 
-            calagopus = entry.get('calagopus')
-            hungerbridge = entry.get('hungerbridge')
-            if not isinstance(calagopus, dict) or not isinstance(hungerbridge, dict):
-                raise ValueError(f'{label} must include calagopus and hungerbridge mappings')
-
-            server_id = calagopus.get('server-id')
-            bridge_values = (
-                hungerbridge.get('url'),
-                hungerbridge.get('token-id'),
-                hungerbridge.get('token-secret'),
-            )
+            server_id = entry.get('server-id')
             if not isinstance(server_id, str) or not server_id.strip():
-                raise ValueError(f'{label}.calagopus.server-id is required')
-            if any(not isinstance(value, str) or not value.strip() for value in bridge_values):
-                raise ValueError(f'{label}.hungerbridge url, token-id, and token-secret are required')
+                raise ValueError(f'{label}.server-id is required')
+            if server_id == 'CHANGE_ME':
+                raise ValueError(f'{label}.server-id is still CHANGE_ME; replace it with a Calagopus server UUID or short ID')
+
+            minecraft_config = entry.get('minecraft-server', False)
+            minecraft_server = minecraft_config is not False
+            server_ip = None
+            server_port = None
+            bridge_values = (None, None, None)
+
+            if minecraft_server:
+                if not isinstance(minecraft_config, dict):
+                    raise ValueError(f'{label}.minecraft-server must be a mapping when enabled')
+
+                server_ip = minecraft_config.get('server-ip')
+                server_port = minecraft_config.get('server-port')
+                hungerbridge = minecraft_config.get('hungerbridge')
+                if not isinstance(server_ip, str) or not server_ip.strip():
+                    raise ValueError(f'{label}.minecraft-server.server-ip is required')
+                if not isinstance(server_port, int) or isinstance(server_port, bool) or not 1 <= server_port <= 65535:
+                    raise ValueError(f'{label}.minecraft-server.server-port must be 1-65535')
+                if not isinstance(hungerbridge, dict):
+                    raise ValueError(f'{label}.minecraft-server.hungerbridge is required')
+
+                bridge_values = (
+                    hungerbridge.get('url'),
+                    hungerbridge.get('token-id'),
+                    hungerbridge.get('token-secret'),
+                )
+                if any(not isinstance(value, str) or not value.strip() for value in bridge_values):
+                    raise ValueError(f'{label}.minecraft-server.hungerbridge url, token-id, and token-secret are required')
 
             secret = bridge_values[2]
+            if minecraft_server and secret == 'CHANGE_ME':
+                raise ValueError(f'{label}.minecraft-server.hungerbridge.token-secret is still CHANGE_ME; replace it with the 64 hexadecimal characters from the HungerBridge token pickup')
             if isinstance(secret, int):
                 secret = str(secret).zfill(64)
-            if not isinstance(secret, str):
-                raise ValueError(f'{label}.hungerbridge.token-secret must be a quoted 64-character hexadecimal string')
-            if len(secret) != 64:
+            if minecraft_server and not isinstance(secret, str):
+                raise ValueError(f'{label}.minecraft-server.hungerbridge.token-secret must be a quoted 64-character hexadecimal string')
+            if minecraft_server and len(secret) != 64:
                 raise ValueError(f'{label}.hungerbridge.token-secret must contain exactly 64 hexadecimal characters (got {len(secret)} characters)')
-            if not re.fullmatch(r'[0-9A-Fa-f]{64}', secret):
-                raise ValueError(f'{label}.hungerbridge.token-secret contains characters outside hexadecimal (0-9, A-F)')
-            if set(secret) == {'0'}:
+            if minecraft_server and not re.fullmatch(r'[0-9A-Fa-f]{64}', secret):
+                raise ValueError(f'{label}.minecraft-server.hungerbridge.token-secret contains characters outside hexadecimal (0-9, A-F)')
+            if minecraft_server and set(secret) == {'0'}:
                 raise ValueError(f'{label}.hungerbridge.token-secret is still the generated placeholder; replace it with the 64 hexadecimal characters from the HungerBridge token pickup')
 
             description = entry.get('description', f'Manage the {name} Minecraft server.')
             if not isinstance(description, str) or not description.strip() or len(description) > 100:
                 raise ValueError(f'{label}.description must be 1-100 characters')
-
-            address = entry.get('address')
-            if address is not None and (not isinstance(address, str) or not address.strip()):
-                raise ValueError(f'{label}.address must be a non-empty string when provided')
 
             display_name = entry.get('display-name', name)
             if not isinstance(display_name, str) or not display_name.strip() or len(display_name) > 100:
@@ -81,11 +97,13 @@ class ServerConfigManager:
                 name=name,
                 description=description,
                 server_id=server_id,
+                display_name=display_name,
+                minecraft_server=minecraft_server,
+                server_ip=server_ip,
+                server_port=server_port,
                 bridge_url=bridge_values[0],
                 bridge_token_id=bridge_values[1],
                 bridge_token_secret=secret,
-                address=address,
-                display_name=display_name,
             ))
 
         return servers

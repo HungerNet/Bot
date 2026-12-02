@@ -1,12 +1,18 @@
 servers:
   - name: server
-    description: My Minecraft Server
+    description: My Generic Server
     display-name: Server
-    
-    calagopus:
-      server-id: CHANGE_ME
+    server-id: CHANGE_ME
+    minecraft-server: false
 
-    hungerbridge:
-      url: https://api.example.com
-      token-id: CHANGE_ME
-      token-secret: CHANGE_ME
+  - name: mcserver
+    description: My Minecraft Server
+    display-name: Minecraft Server
+    server-id: CHANGE_ME
+    minecraft-server:  
+      server-ip: mc.example.com
+      server-port: 25565
+      hungerbridge:
+        url: https://api.example.com
+        token-id: CHANGE_ME
+        token-secret: CHANGE_ME
