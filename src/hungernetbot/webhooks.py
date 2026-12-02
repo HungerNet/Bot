@@ -1,10 +1,9 @@
 import logging
 
 import discord
-from mapres import res
 from hungercore.webhook import WebhookServer
 
-from .embeds import branded_embed, truncate
+from .embeds import branded_embed, resolve_emojis as res, truncate
 
 
 logger = logging.getLogger(__name__)

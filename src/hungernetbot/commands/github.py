@@ -1,6 +1,5 @@
 import discord
 from discord import app_commands
-from mapres import res
 
 from ..database import EVENT_CATEGORIES
 from ..embeds import branded_embed, truncate

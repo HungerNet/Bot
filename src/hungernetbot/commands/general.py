@@ -1,8 +1,7 @@
 import discord
 from discord import app_commands
-from mapres import res
 
-from ..embeds import branded_embed
+from ..embeds import branded_embed, resolve_emojis as res
 
 
 def register_general_commands(bot):

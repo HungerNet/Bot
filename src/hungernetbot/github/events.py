@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 
 import discord
-from mapres import res
+
+from ..embeds import resolve_emojis as res
 
 
 def build_event_embed(event, payload, owner_id):
