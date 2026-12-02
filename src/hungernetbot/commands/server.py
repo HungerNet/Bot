@@ -112,7 +112,7 @@ def register_server_commands(bot):
             )
             return
         output_text = '\n'.join(names) if names else 'No players online.'
-        player_icon = res(':players:')
+        player_icon = ':players:'
         await interaction.followup.send(
             embed=branded_embed(
                 f'{player_icon} {bot.settings.server_name} players',
@@ -159,7 +159,7 @@ def register_server_commands(bot):
                 status = 'Online' if online else 'Offline'
             except Exception as exc:
                 status = f'Unavailable: {truncate(exc, 700)}'
-            power_icon = res(':circle_power_yellow:')
+            power_icon = ':circle_power_yellow:'
             await interaction.followup.send(
                 embed=branded_embed(f'{power_icon} {bot.settings.server_name} power', {'Status': status}),
                 view=PowerControlView(bot),
@@ -209,7 +209,7 @@ def register_server_commands(bot):
             return
 
         status_icon = status_emoji(stats['status'] == 'running')
-        statistics_icon = res(':statistics:')
+        statistics_icon = ':statistics:'
         cpu = stats['CPU']
         ram = stats['RAM']
         disk = stats['Disk']

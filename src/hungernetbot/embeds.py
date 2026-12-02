@@ -1,19 +1,13 @@
-import re
-
 import discord
 from mapres import res
 
 
 HUNGERNET_COLOR = 0xC82828
 HUNGERNET_FOOTER = 'HungerNet · Automated system'
-_EMOJI_TOKEN = re.compile(r'(?<![<a]):([A-Za-z][A-Za-z0-9_]*):')
 
 
 def resolve_emojis(value):
-    return _EMOJI_TOKEN.sub(
-        lambda match: res(f':{match.group(1)}:', passes=1),
-        str(value),
-    )
+    return res(str(value), passes=1)
 
 
 def branded_embed(title, fields=None, description=None, color=HUNGERNET_COLOR):

@@ -59,21 +59,21 @@ def create_bridge_webhook(bot):
                 )
 
     async def restart_action_sent(data):
-        emoji = res(':bolt_blue:')
+        emoji = ':bolt_blue:'
         await send_notification(
             f'{emoji} Restart action sent',
             {'Server': data.get('server', settings.server_name), 'Details': 'A restart command was issued.'},
         )
 
     async def server_back_online(data):
-        emoji = res(':status_online:')
+        emoji = ':status_online:'
         await send_notification(
             f'{emoji} Server back online',
             {'Server': data.get('server', settings.server_name), 'Status': 'The server is back online.'},
         )
 
     async def server_failed_restart(data):
-        emoji = res(':status_warning:')
+        emoji = ':status_warning:'
         await send_notification(
             f'{emoji} Server restart failed',
             {'Server': data.get('server', settings.server_name), 'Status': 'The server failed to restart.'},
@@ -81,14 +81,14 @@ def create_bridge_webhook(bot):
         )
 
     async def restart_scheduled(data):
-        emoji = res(':clock_white:')
+        emoji = ':clock_white:'
         await send_notification(
             f'{emoji} Restart scheduled',
             {'Server': data.get('server', settings.server_name), 'Scheduled time': data.get('time', 'Unknown time')},
         )
 
     async def validation_failed(data):
-        emoji = res(':shield_alert:')
+        emoji = ':shield_alert:'
         await send_notification(
             f'{emoji} Validation failed',
             {'Server': data.get('server', settings.server_name), 'Status': 'Panel or server is unreachable.'},
@@ -96,7 +96,7 @@ def create_bridge_webhook(bot):
         )
 
     async def unexpected_error(data):
-        emoji = res(':circle_alert:')
+        emoji = ':circle_alert:'
         await send_notification(
             f'{emoji} Unexpected error',
             {
@@ -107,14 +107,14 @@ def create_bridge_webhook(bot):
         )
 
     async def sampling_failed(data):
-        emoji = res(':stats_blue:')
+        emoji = ':stats_blue:'
         await send_notification(
             f'{emoji} Sampling error',
             {'Server': data.get('server', settings.server_name), 'Error': 'The API returned invalid values.'},
         )
 
     async def unknown_event(data):
-        emoji = res(':circle_question_red:')
+        emoji = ':circle_question_red:'
         await send_notification(
             f'{emoji} Unknown event',
             {'Event': data.get('event', 'unknown'), 'Details': 'This event type is unrecognized.'},
