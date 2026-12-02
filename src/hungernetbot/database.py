@@ -11,6 +11,13 @@ CREATE TABLE IF NOT EXISTS guilds (
     default_channel_id INTEGER
 );
 
+CREATE TABLE IF NOT EXISTS guild_settings (
+    guild_id INTEGER PRIMARY KEY,
+    staff_role_id INTEGER,
+    notification_channel_id INTEGER,
+    owner_user_id INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS linked_repos (
     guild_id INTEGER NOT NULL,
     owner TEXT NOT NULL,
@@ -43,6 +50,14 @@ class LinkedRepo:
     @property
     def full_name(self):
         return f'{self.owner}/{self.name}'
+
+
+@dataclass
+class GuildSettings:
+    guild_id: int
+    staff_role_id: int = None
+    notification_channel_id: int = None
+    owner_user_id: int = None
 
 
 class Database:
@@ -119,6 +134,39 @@ class Database:
         ) as cursor:
             rows = await cursor.fetchall()
         return [LinkedRepo(**dict(row)) for row in rows]
+
+    async def get_guild_settings(self, guild_id):
+        async with self._conn().execute(
+            'SELECT guild_id, staff_role_id, notification_channel_id, owner_user_id '
+            'FROM guild_settings WHERE guild_id = ?',
+            (guild_id,),
+        ) as cursor:
+            row = await cursor.fetchone()
+        return GuildSettings(**dict(row)) if row else GuildSettings(guild_id)
+
+    async def list_guild_settings(self):
+        async with self._conn().execute(
+            'SELECT guild_id, staff_role_id, notification_channel_id, owner_user_id '
+            'FROM guild_settings WHERE notification_channel_id IS NOT NULL'
+        ) as cursor:
+            rows = await cursor.fetchall()
+        return [GuildSettings(**dict(row)) for row in rows]
+
+    async def set_guild_setting(self, guild_id, setting, value):
+        columns = {
+            'staff_role_id': 'staff_role_id',
+            'notification_channel_id': 'notification_channel_id',
+            'owner_user_id': 'owner_user_id',
+        }
+        column = columns.get(setting)
+        if column is None:
+            raise ValueError(f'Unknown guild setting: {setting}')
+        await self._conn().execute(
+            f'INSERT INTO guild_settings (guild_id, {column}) VALUES (?, ?) '
+            f'ON CONFLICT(guild_id) DO UPDATE SET {column} = excluded.{column}',
+            (guild_id, value),
+        )
+        await self._conn().commit()
 
     async def set_channel_route(self, guild_id, owner, name, event_type, channel_id):
         if event_type not in EVENT_CATEGORIES:

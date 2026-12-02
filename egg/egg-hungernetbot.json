@@ -7,7 +7,7 @@
   "exported_at": "2026-12-01T00:00:00+00:00",
   "name": "HungerNet Bot",
   "author": "support@hungernet.dev",
-  "description": "Discord bot for HungerNet. Installs the Python package from Git, resolves dependencies with uv, and runs the Discord bot plus GitHub and HungerBridge webhook listeners. Requires two allocated ports.",
+  "description": "Discord bot for HungerNet. Installs the Python package from Git, resolves dependencies with uv, and runs the Discord bot plus GitHub and HungerBridge webhook routes on one listener.",
   "features": null,
   "docker_images": {
     "Python 3.12": "ghcr.io/ptero-eggs/yolks:python_3.12",
@@ -150,36 +150,6 @@
       "field_type": "text"
     },
     {
-      "name": "Server Staff Role ID",
-      "description": "Discord role allowed to use Minecraft admin commands.",
-      "env_variable": "SERVER_STAFF_ROLE_ID",
-      "default_value": "",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "required|string|regex:/^[0-9]{17,20}$/",
-      "field_type": "text"
-    },
-    {
-      "name": "Notification Channel ID",
-      "description": "Discord channel for ready and HungerBridge notifications.",
-      "env_variable": "NOTIFICATION_CHANNEL_ID",
-      "default_value": "",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "required|string|regex:/^[0-9]{17,20}$/",
-      "field_type": "text"
-    },
-    {
-      "name": "Bot Owner User ID",
-      "description": "Discord user ID for critical alerts and owner privileges.",
-      "env_variable": "OWNER_ID",
-      "default_value": "",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "required|string|regex:/^[0-9]{17,20}$/",
-      "field_type": "text"
-    },
-    {
       "name": "HungerBridge URL",
       "description": "HungerBridge endpoint reachable from this container.",
       "env_variable": "BRIDGE_URL",
@@ -230,18 +200,8 @@
       "field_type": "text"
     },
     {
-      "name": "HungerBridge Webhook Port",
-      "description": "Allocate this as an additional container port and keep the values in sync. The primary SERVER_PORT is used for GitHub webhooks.",
-      "env_variable": "BRIDGE_WEBHOOK_PORT",
-      "default_value": "8081",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "required|integer|between:1,65535",
-      "field_type": "text"
-    },
-    {
       "name": "Webhook Bind Host",
-      "description": "Bind address for both webhook listeners. Keep 0.0.0.0 for container networking.",
+      "description": "Bind address for the shared webhook listener. Keep 0.0.0.0 for container networking.",
       "env_variable": "WEBHOOK_HOST",
       "default_value": "0.0.0.0",
       "user_viewable": true,

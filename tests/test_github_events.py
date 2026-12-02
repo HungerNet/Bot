@@ -56,3 +56,18 @@ def test_failed_workflow_mentions_only_the_owner():
 
     assert category == 'ci'
     assert '<@42>' in embed.description
+
+
+def test_failed_workflow_shows_owner_label_when_unset():
+    category, embed = build_event_embed(
+        'workflow_run',
+        {
+            'action': 'completed',
+            'repository': {'name': 'demo', 'full_name': 'owner/demo'},
+            'workflow_run': {'name': 'Tests', 'head_branch': 'main', 'conclusion': 'failure'},
+        },
+        None,
+    )
+
+    assert category == 'ci'
+    assert embed.description == 'OWNER'

@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 def create_bridge_webhook(bot):
     settings = bot.settings
     server = WebhookServer(
-        port=settings.bridge_webhook_port,
+        port=settings.webhook_port,
         token=settings.bridge_webhook_token,
         host=settings.webhook_host,
         logLevel='info',
@@ -23,32 +23,41 @@ def create_bridge_webhook(bot):
         logger.info('Received HungerBridge event %s.', event or 'unknown')
 
     async def send_notification(title, fields, alert_owner=False):
-        channel = bot.get_channel(settings.notification_channel_id)
-        if channel is None:
-            try:
-                channel = await bot.fetch_channel(settings.notification_channel_id)
-            except (discord.NotFound, discord.Forbidden):
-                logger.exception('Cannot access the configured notification channel.')
-                return
-        if not isinstance(channel, discord.abc.Messageable):
-            logger.error('Configured notification destination cannot receive messages.')
-            return
+        guild_settings = await bot.database.list_guild_settings()
+        for configured in guild_settings:
+            channel = bot.get_channel(configured.notification_channel_id)
+            if channel is None:
+                try:
+                    channel = await bot.fetch_channel(configured.notification_channel_id)
+                except (discord.NotFound, discord.Forbidden):
+                    logger.warning(
+                        'Cannot access notification channel %s for guild %s.',
+                        configured.notification_channel_id,
+                        configured.guild_id,
+                    )
+                    continue
+            if not isinstance(channel, discord.abc.Messageable):
+                continue
 
-        mentions = discord.AllowedMentions(
-            users=[discord.Object(id=settings.owner_id)] if alert_owner else False,
-            roles=False,
-            everyone=False,
-            replied_user=False,
-        )
-        content = f'<@{settings.owner_id}>' if alert_owner else None
-        try:
-            await channel.send(
-                content=content,
-                embed=branded_embed(title, fields),
-                allowed_mentions=mentions,
+            owner_id = configured.owner_user_id
+            mentions = discord.AllowedMentions(
+                users=[discord.Object(id=owner_id)] if alert_owner and owner_id else False,
+                roles=False,
+                everyone=False,
+                replied_user=False,
             )
-        except (discord.Forbidden, discord.HTTPException):
-            logger.exception('Could not send HungerBridge event notification.')
+            content = (f'<@{owner_id}>' if owner_id else 'OWNER') if alert_owner else None
+            try:
+                await channel.send(
+                    content=content,
+                    embed=branded_embed(title, fields),
+                    allowed_mentions=mentions,
+                )
+            except (discord.Forbidden, discord.HTTPException):
+                logger.exception(
+                    'Could not send HungerBridge event notification to channel %s.',
+                    configured.notification_channel_id,
+                )
 
     async def restart_action_sent(data):
         emoji = res(':bolt_blue:')

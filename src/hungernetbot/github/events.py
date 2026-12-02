@@ -13,8 +13,9 @@ def build_event_embed(event, payload, owner_id):
     if embed is None:
         return category, None
     if notify_owner:
+        owner_label = f'<@{owner_id}>' if owner_id else 'OWNER'
         description = embed.description or ''
-        embed.description = f'{description}\n\n<@{owner_id}>' if description else f'<@{owner_id}>'
+        embed.description = f'{description}\n\n{owner_label}' if description else owner_label
     return category, embed
 
 

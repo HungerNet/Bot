@@ -1,6 +1,6 @@
 # Bot on Calagopus
 
-The PTDL_v2 egg is [egg/egg-hungernetbot.json](../../egg/egg-hungernetbot.json). It installs this repository, creates a runtime virtual environment with `uv`, and starts the Discord bot and both webhook listeners. The installer follows the Platform egg convention: it preserves existing `/home/container` files and places the checkout at `/home/container/Bot` when needed. Startup also accepts root and nested Git checkouts.
+The PTDL_v2 egg is [egg/egg-hungernetbot.json](../../egg/egg-hungernetbot.json). It installs this repository, creates a runtime virtual environment with `uv`, and starts the Discord bot with both webhook routes on one listener. The installer follows the Platform egg convention: it preserves existing `/home/container` files and places the checkout at `/home/container/Bot` when needed. Startup also accepts root and nested Git checkouts.
 
 ## Package Compatibility
 
@@ -11,15 +11,15 @@ When changing package constraints, regenerate the Bot lockfile with `uv lock` an
 ## Setup
 
 1. Import the egg and create a server using Python 3.12 or 3.13.
-2. Allocate two distinct TCP ports to the server. The primary allocation is exposed as `SERVER_PORT` and is used by the GitHub webhook listener. Add a second allocation and set `BRIDGE_WEBHOOK_PORT` to that exact port for HungerBridge notifications.
+2. Allocate one TCP port to the server. Calagopus exposes it as `SERVER_PORT`; both webhook paths share this port.
 3. Set the required Discord, Calagopus, Minecraft, bridge, and GitHub credentials in the egg variables. The full descriptions are in [README.md](../../README.md#configuration). Secret fields are hidden in the panel.
-4. Configure public TLS/reverse-proxy routes to the allocated container ports:
-   - GitHub: `POST /github/webhook` on the primary allocation.
-   - HungerBridge: `POST /webhook` on the second allocation, including the `X-Webhook-Token` header.
+4. Configure public TLS/reverse-proxy routes to the allocated container port:
+   - GitHub: `POST /github/webhook`.
+   - HungerBridge: `POST /webhook`, including the `X-Webhook-Token` header.
 5. In GitHub, configure the organization or repository webhook with the public GitHub URL and `GITHUB_WEBHOOK_SECRET`. Select the event categories the bot supports.
 6. Start the server. After startup, `/github link` and `/github route` configure Discord destinations.
 
-The GitHub and HungerBridge listeners must use different ports. The bot validates this on startup. If your panel assigns different ports, update `BRIDGE_WEBHOOK_PORT` to match the second allocation.
+GitHub and HungerBridge use separate URL paths on the same HTTP listener and port.
 
 ## Persistent Files
 

@@ -1,7 +1,7 @@
 import json
 import logging
 
-from fastapi import FastAPI, Header, HTTPException, Request, status
+from fastapi import APIRouter, Header, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
 from .security import verify_signature
@@ -10,23 +10,18 @@ from .security import verify_signature
 logger = logging.getLogger(__name__)
 
 
-def create_github_app(settings, dispatcher):
-    app = FastAPI(
-        title='HungerNet Bot GitHub Webhooks',
-        docs_url=None,
-        redoc_url=None,
-        openapi_url=None,
-    )
+def create_github_router(settings, dispatcher):
+    router = APIRouter()
 
-    @app.get('/', include_in_schema=False)
+    @router.get('/', include_in_schema=False)
     async def root():
-        return {'service': 'hungernetbot-github'}
+        return {'service': 'hungernetbot'}
 
-    @app.get('/health', include_in_schema=False)
+    @router.get('/health', include_in_schema=False)
     async def health():
         return {'status': 'ok'}
 
-    @app.post('/github/webhook')
+    @router.post('/github/webhook')
     async def github_webhook(
         request: Request,
         x_github_event: str = Header(default=None),
@@ -56,4 +51,4 @@ def create_github_app(settings, dispatcher):
         delivered = await dispatcher.handle(x_github_event, payload)
         return JSONResponse({'ok': True, 'delivered_to': delivered})
 
-    return app
+    return router

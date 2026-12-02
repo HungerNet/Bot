@@ -22,11 +22,18 @@ def register_general_commands(bot):
         )
         server_icon = res(':status_online:')
         github_icon = res(':git_branch:')
+        settings_icon = res(':settings_red:')
         posts_icon = res(':hungernet:')
         embed.add_field(
             name=f'{server_icon} Server',
             value='`/server status`, `/server players`, `/server admin run`, '
                   '`/server admin power`, `/server admin statistics`',
+            inline=False,
+        )
+        embed.add_field(
+            name=f'{settings_icon} Settings',
+            value='`/settings show`, `/settings staff-role`, `/settings notification-channel`, '
+                  '`/settings owner`, `/settings clear`',
             inline=False,
         )
         embed.add_field(

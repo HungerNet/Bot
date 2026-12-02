@@ -10,4 +10,8 @@ def test_registers_public_command_groups():
 
     names = {command.name for command in bot.tree.get_commands()}
 
-    assert {'github', 'server', 'post', 'ping', 'help'} <= names
+    assert {'github', 'server', 'settings', 'post', 'ping', 'help'} <= names
+
+    settings = bot.tree.get_command('settings')
+    settings_names = {command.name for command in settings.commands}
+    assert {'show', 'staff-role', 'notification-channel', 'owner', 'clear'} <= settings_names

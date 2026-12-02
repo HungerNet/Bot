@@ -7,15 +7,18 @@ from mapres import res
 from ..embeds import branded_embed, status_emoji, truncate
 
 
-async def _authorized(interaction, settings):
-    if interaction.user.id == settings.owner_id:
-        return True
-    return any(role.id == settings.server_staff_role_id for role in interaction.user.roles)
+async def _authorized(interaction, bot):
+    settings = await bot.database.get_guild_settings(interaction.guild_id)
+    if settings.staff_role_id is None:
+        return False
+    return any(role.id == settings.staff_role_id for role in interaction.user.roles)
 
 
-async def _deny(interaction):
+async def _deny(interaction, bot):
+    settings = await bot.database.get_guild_settings(interaction.guild_id)
+    staff = f'<@&{settings.staff_role_id}>' if settings.staff_role_id else 'STAFF'
     await interaction.followup.send(
-        embed=branded_embed(':ban: Access denied', {'Reason': 'You need the server staff role to use this action.'}),
+        embed=branded_embed(':ban: Access denied', {'Required staff role': staff}),
         ephemeral=True,
     )
 
@@ -27,8 +30,8 @@ class PowerControlView(discord.ui.View):
 
     async def perform(self, interaction, action):
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not await _authorized(interaction, self.bot.settings):
-            await _deny(interaction)
+        if not await _authorized(interaction, self.bot):
+            await _deny(interaction, self.bot)
             return
         try:
             await asyncio.to_thread(self.bot.server.powerAction, action)
@@ -122,8 +125,8 @@ def register_server_commands(bot):
     @app_commands.describe(command='Console command to run')
     async def run_command(interaction: discord.Interaction, command: str):
         await interaction.response.defer(thinking=True, ephemeral=True)
-        if not await _authorized(interaction, bot.settings):
-            await _deny(interaction)
+        if not await _authorized(interaction, bot):
+            await _deny(interaction, bot)
             return
         try:
             output = await asyncio.to_thread(bot.server.sendCommand, command, show_console=True)
@@ -148,8 +151,8 @@ def register_server_commands(bot):
     ])
     async def power(interaction: discord.Interaction, action: app_commands.Choice[str] = None):
         await interaction.response.defer(thinking=True, ephemeral=True)
-        if not await _authorized(interaction, bot.settings):
-            await _deny(interaction)
+        if not await _authorized(interaction, bot):
+            await _deny(interaction, bot)
             return
         if action is None:
             try:
@@ -180,8 +183,8 @@ def register_server_commands(bot):
     @admin_group.command(name='statistics', description='Show server resource and Minecraft statistics.')
     async def statistics(interaction: discord.Interaction):
         await interaction.response.defer(thinking=True, ephemeral=True)
-        if not await _authorized(interaction, bot.settings):
-            await _deny(interaction)
+        if not await _authorized(interaction, bot):
+            await _deny(interaction, bot)
             return
 
         def read_statistics():

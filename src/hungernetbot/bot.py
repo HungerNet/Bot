@@ -2,7 +2,6 @@ import asyncio
 import logging
 
 import discord
-import uvicorn
 from calagoapi import Panel
 from calagoapi.extensions import enable
 from discord.ext import commands
@@ -11,7 +10,7 @@ from .commands import register_commands
 from .config import Settings
 from .database import Database
 from .embeds import branded_embed, status_emoji
-from .github import create_github_app
+from .github import create_github_router
 from .github.dispatcher import GitHubDispatcher
 from .webhooks import create_bridge_webhook
 
@@ -31,8 +30,7 @@ class HungerNetBot(commands.Bot):
         self.panel = None
         self.server = None
         self.bridge_webhook = None
-        self.github_server = None
-        self._service_tasks = []
+        self._webhook_task = None
         self._ready_notification_sent = False
 
     async def setup_hook(self):
@@ -62,21 +60,10 @@ class HungerNetBot(commands.Bot):
         )
 
         register_commands(self)
-        dispatcher = GitHubDispatcher(self, self.database, self.settings.owner_id)
-        github_app = create_github_app(self.settings, dispatcher)
-        github_config = uvicorn.Config(
-            github_app,
-            host=self.settings.webhook_host,
-            port=self.settings.github_webhook_port,
-            log_config=None,
-            access_log=False,
-        )
-        self.github_server = uvicorn.Server(github_config)
+        dispatcher = GitHubDispatcher(self, self.database)
         self.bridge_webhook = create_bridge_webhook(self)
-        self._service_tasks = [
-            asyncio.create_task(self.github_server.serve(), name='github-webhook-server'),
-            asyncio.create_task(self.bridge_webhook.start(), name='bridge-webhook-server'),
-        ]
+        self.bridge_webhook.app.include_router(create_github_router(self.settings, dispatcher))
+        self._webhook_task = asyncio.create_task(self.bridge_webhook.start(), name='webhook-server')
 
         if self.settings.dev_guild_ids:
             for guild_id in self.settings.dev_guild_ids:
@@ -93,31 +80,37 @@ class HungerNetBot(commands.Bot):
         if self._ready_notification_sent:
             return
         self._ready_notification_sent = True
-        channel = self.get_channel(self.settings.notification_channel_id)
-        if channel is None:
-            try:
-                channel = await self.fetch_channel(self.settings.notification_channel_id)
-            except (discord.NotFound, discord.Forbidden):
-                logger.exception('Cannot access the configured notification channel.')
-                return
-        if isinstance(channel, discord.abc.Messageable):
-            await channel.send(
-                embed=branded_embed(
-                    'HungerNet Bot ready',
-                    {
-                        'Status': f'{status_emoji(True)} Online',
-                        'Commands': f'{len(self.tree.get_commands())} slash commands loaded',
-                    },
+        for guild in self.guilds:
+            settings = await self.database.get_guild_settings(guild.id)
+            if settings.notification_channel_id is None:
+                continue
+            channel = self.get_channel(settings.notification_channel_id)
+            if channel is None:
+                try:
+                    channel = await self.fetch_channel(settings.notification_channel_id)
+                except (discord.NotFound, discord.Forbidden):
+                    logger.warning(
+                        'Cannot access notification channel %s for guild %s.',
+                        settings.notification_channel_id,
+                        guild.id,
+                    )
+                    continue
+            if isinstance(channel, discord.abc.Messageable):
+                await channel.send(
+                    embed=branded_embed(
+                        'HungerNet Bot ready',
+                        {
+                            'Status': f'{status_emoji(True)} Online',
+                            'Commands': f'{len(self.tree.get_commands())} slash commands loaded',
+                        },
+                    )
                 )
-            )
 
     async def close(self):
         if self.bridge_webhook is not None:
             await self.bridge_webhook.stop()
-        if self.github_server is not None:
-            self.github_server.should_exit = True
-        if self._service_tasks:
-            await asyncio.gather(*self._service_tasks, return_exceptions=True)
+        if self._webhook_task is not None:
+            await asyncio.gather(self._webhook_task, return_exceptions=True)
         if self.server is not None:
             self.server.closeBridge()
         if self.panel is not None:

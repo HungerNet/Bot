@@ -21,9 +21,6 @@ The bot reads configuration from environment variables. Secrets are never stored
 | `PANEL_URL` | Yes | Calagopus panel base URL. |
 | `PANEL_API_KEY` | Yes | Calagopus API key. |
 | `SERVER_ID` | Yes | Minecraft server UUID or short ID. |
-| `SERVER_STAFF_ROLE_ID` | Yes | Role allowed to use server admin commands. |
-| `NOTIFICATION_CHANNEL_ID` | Yes | Ready and HungerBridge event notifications. |
-| `OWNER_ID` | Yes | Owner account for critical alerts and server access. |
 | `BRIDGE_URL` | Yes | HungerBridge endpoint for the Minecraft server. |
 | `BRIDGE_TOKEN_ID` | Yes | HungerBridge token ID. |
 | `BRIDGE_TOKEN_SECRET` | Yes | HungerBridge token secret. |
@@ -32,26 +29,27 @@ The bot reads configuration from environment variables. Secrets are never stored
 | `SERVER_NAME` | No | Display name; defaults to `Hunger SMP`. |
 | `SERVER_DOMAIN` | No | Public server address; defaults to `localhost`. |
 | `MINECRAFT_SERVER_PORT` | No | Public Minecraft server port; defaults to `25565`. |
-| `WEBHOOK_HOST` | No | Bind address for both webhook servers; defaults to `0.0.0.0`. |
-| `BRIDGE_WEBHOOK_PORT` | No | HungerBridge webhook port; defaults to `8081`. |
-| `GITHUB_WEBHOOK_PORT` | No | GitHub webhook port; defaults to the container's `SERVER_PORT`, or `8000` outside Calagopus. |
+| `WEBHOOK_HOST` | No | Bind address for the shared webhook listener; defaults to `0.0.0.0`. |
+| `WEBHOOK_PORT` | No | Shared GitHub/HungerBridge webhook port; defaults to Calagopus's `SERVER_PORT`, or `8000` outside Calagopus. |
 | `DATABASE_PATH` | No | New SQLite database path; defaults to `./data/hungernetbot.sqlite3`. |
 | `POSTS_DIRECTORY` | No | Named post directory; defaults to `./posts`. |
 | `DEV_GUILD_IDS` | No | Comma-separated guild IDs for immediate slash command sync. |
 
 Set these variables in the process environment or your deployment platform. Rotate credentials that were present in the legacy source before deploying; removing source files does not remove values from Git history.
 
-For Calagopus, allocate the primary `SERVER_PORT` for GitHub webhooks and a second port for the HungerBridge webhook. Set `BRIDGE_WEBHOOK_PORT` to the second allocation. The panel must expose both ports publicly or through your reverse proxy.
+For Calagopus, allocate one `SERVER_PORT`. Both webhook routes share it: `/github/webhook` for GitHub and `/webhook` for HungerBridge.
 
 ## Commands
 
+- `/settings show`, `/settings staff-role`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. They require Manage Server permission.
+- Settings are independent per Discord server. Without a notification channel, the bot skips channel notifications. Unset staff-role and alert-owner values display as `STAFF` and `OWNER`; the owner is only mentioned in critical alerts and does not bypass staff authorization.
 - `/server status` and `/server players` report server state.
-- `/server admin run`, `/server admin power`, and `/server admin statistics` require the configured owner or staff role.
+- `/server admin run`, `/server admin power`, and `/server admin statistics` require the configured staff role.
 - `/github link`, `/github unlink`, `/github list`, and `/github route` manage repository destinations. These require Manage Server permission.
 - `/post <name>` publishes a configured `.md` or `.yaml` file to the channel where it is invoked. This requires Manage Server permission.
 - `/ping` and `/help` provide bot status and command guidance.
 
-The GitHub receiver listens at `/github/webhook`. Configure that URL and `GITHUB_WEBHOOK_SECRET` in each GitHub repository's webhook settings. The HungerBridge receiver listens at `/webhook` and checks the `X-Webhook-Token` header.
+The shared webhook server handles GitHub at `/github/webhook` and HungerBridge at `/webhook`. Configure the GitHub URL and `GITHUB_WEBHOOK_SECRET` in each organization or repository webhook; HungerBridge requests use the `X-Webhook-Token` header.
 
 ## Post Files
 

@@ -9,9 +9,6 @@ def test_settings_read_required_environment_and_defaults(monkeypatch, tmp_path):
         'PANEL_URL': 'https://panel.example.test',
         'PANEL_API_KEY': 'test-api-key',
         'SERVER_ID': 'server-id',
-        'SERVER_STAFF_ROLE_ID': '11',
-        'NOTIFICATION_CHANNEL_ID': '12',
-        'OWNER_ID': '13',
         'BRIDGE_URL': 'http://bridge.example.test:1913',
         'BRIDGE_TOKEN_ID': 'bot',
         'BRIDGE_TOKEN_SECRET': 'a' * 64,
@@ -29,16 +26,11 @@ def test_settings_read_required_environment_and_defaults(monkeypatch, tmp_path):
     settings = Settings.from_environment()
 
     assert settings.discord_token == 'test-token'
-    assert settings.server_staff_role_id == 11
-    assert settings.notification_channel_id == 12
-    assert settings.owner_id == 13
     assert settings.server_port == 25570
-    assert settings.bridge_webhook_port == 8081
-    assert settings.github_webhook_port == 24500
+    assert settings.webhook_port == 24500
     assert settings.dev_guild_ids == [21, 22]
     assert settings.database_path == tmp_path / 'bot.sqlite3'
     assert settings.posts_directory == tmp_path / 'posts'
 
-    monkeypatch.setenv('BRIDGE_WEBHOOK_PORT', '24500')
-    with pytest.raises(ValueError, match='must be different'):
-        Settings.from_environment()
+    monkeypatch.setenv('WEBHOOK_PORT', '30004')
+    assert Settings.from_environment().webhook_port == 30004
