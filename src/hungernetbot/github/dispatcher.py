@@ -1,0 +1,83 @@
+import logging
+
+import discord
+
+from .events import build_event_embed
+
+
+logger = logging.getLogger(__name__)
+
+
+class GitHubDispatcher:
+    def __init__(self, bot, database, owner_id):
+        self.bot = bot
+        self.database = database
+        self.owner_id = owner_id
+
+    async def handle(self, event, payload):
+        if event == 'ping':
+            logger.info(
+                'Received a GitHub ping for %s.',
+                (payload.get('repository') or {}).get('full_name', 'unknown repository'),
+            )
+            return 0
+
+        repo = payload.get('repository') or {}
+        owner = (repo.get('owner') or {}).get('login')
+        name = repo.get('name')
+        if not owner or not name:
+            logger.warning('Skipping GitHub event %s without repository details.', event)
+            return 0
+
+        category, embed = build_event_embed(event, payload, self.owner_id)
+        if category is None or embed is None:
+            return 0
+
+        links = await self.database.find_repo_links(owner, name)
+        delivered = 0
+        for link in links:
+            try:
+                if await self._send_to_link(link, category, embed, event, payload):
+                    delivered += 1
+            except Exception:
+                logger.exception(
+                    'Failed sending GitHub event %s for %s/%s to guild %s.',
+                    event,
+                    owner,
+                    name,
+                    link.guild_id,
+                )
+        return delivered
+
+    async def _send_to_link(self, link, category, embed, event, payload):
+        channel_id = await self.database.resolve_target_channel(link, category)
+        if channel_id is None:
+            return False
+
+        channel = self.bot.get_channel(channel_id)
+        if channel is None:
+            try:
+                channel = await self.bot.fetch_channel(channel_id)
+            except (discord.NotFound, discord.Forbidden):
+                logger.warning('Cannot access GitHub destination channel %s.', channel_id)
+                return False
+
+        if not isinstance(channel, discord.abc.Messageable):
+            return False
+
+        failed_workflow = (
+            event == 'workflow_run'
+            and (payload.get('workflow_run') or {}).get('conclusion') != 'success'
+        )
+        mentions = discord.AllowedMentions(
+            users=[discord.Object(id=self.owner_id)] if failed_workflow else False,
+            roles=False,
+            everyone=False,
+            replied_user=False,
+        )
+        try:
+            await channel.send(embed=embed, allowed_mentions=mentions)
+            return True
+        except (discord.Forbidden, discord.HTTPException):
+            logger.exception('Discord rejected GitHub event delivery to channel %s.', channel_id)
+            return False

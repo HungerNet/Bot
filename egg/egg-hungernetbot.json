@@ -1,0 +1,283 @@
+{
+  "_comment": "HungerNet Bot - Calagopus / Pterodactyl egg (PTDL_v2).",
+  "meta": {
+    "version": "PTDL_v2",
+    "update_url": null
+  },
+  "exported_at": "2026-12-01T00:00:00+00:00",
+  "name": "HungerNet Bot",
+  "author": "support@hungernet.dev",
+  "description": "Discord bot for HungerNet. Installs the Python package from Git, resolves dependencies with uv, and runs the Discord bot plus GitHub and HungerBridge webhook listeners. Requires two allocated ports.",
+  "features": null,
+  "docker_images": {
+    "Python 3.12": "ghcr.io/ptero-eggs/yolks:python_3.12",
+    "Python 3.13": "ghcr.io/ptero-eggs/yolks:python_3.13"
+  },
+  "file_denylist": [],
+  "startup": "cd /home/container && export PATH=\"$HOME/.local/bin:$PATH\" && export UV_CACHE_DIR=/home/container/.cache/uv && export UV_PYTHON_DOWNLOADS=never && export UV_PROJECT_ENVIRONMENT=/home/container/.venv && if [[ \"${AUTO_UPDATE:-1}\" == \"1\" ]] && [[ -d .git ]]; then git pull --ff-only origin \"${GIT_BRANCH:-master}\" || echo \"[start] git pull failed; starting the current checkout\" >&2; fi && uv sync --frozen --no-dev --python \"$(command -v python3)\" && exec uv run --no-sync hungernetbot",
+  "config": {
+    "files": "{}",
+    "startup": "{\"done\":\"Logged in as\"}",
+    "logs": "{}",
+    "stop": "^C"
+  },
+  "scripts": {
+    "installation": {
+      "container": "ghcr.io/ptero-eggs/installers:debian",
+      "entrypoint": "bash",
+      "script": "#!/bin/bash\nset -euo pipefail\n\napt-get update -qq\napt-get install -y -qq git curl ca-certificates >/dev/null\n\nmkdir -p /mnt/server\ncd /mnt/server\ngit config --global --add safe.directory /mnt/server\n\nREPO=\"${GIT_ADDRESS:-https://github.com/HungerNet/Bot.git}\"\n[[ \"${REPO}\" == *.git ]] || REPO=\"${REPO}.git\"\nif [[ -n \"${GIT_USERNAME:-}\" ]] && [[ -n \"${GIT_ACCESS_TOKEN:-}\" ]]; then\n  REPO=\"https://${GIT_USERNAME}:${GIT_ACCESS_TOKEN}@$(echo \"${REPO}\" | cut -d/ -f3-)\"\nfi\nBRANCH=\"${GIT_BRANCH:-master}\"\n\nif [[ -d .git ]]; then\n  echo \"[install] Updating existing checkout to ${BRANCH}\"\n  git remote set-url origin \"${REPO}\"\n  git fetch --depth 1 origin \"${BRANCH}\"\n  git checkout -B \"${BRANCH}\" FETCH_HEAD\n  git reset --hard FETCH_HEAD\nelif [[ -z \"$(ls -A /mnt/server)\" ]]; then\n  echo \"[install] Cloning ${BRANCH}\"\n  git clone --depth 1 --branch \"${BRANCH}\" \"${REPO}\" .\nelse\n  echo \"[install] /mnt/server is not empty and has no Git checkout; refusing to overwrite files.\" >&2\n  exit 10\nfi\n\n# Never retain private-repository credentials in the stored remote URL.\ngit remote set-url origin \"${GIT_ADDRESS:-https://github.com/HungerNet/Bot.git}\"\ngit config --global --add safe.directory /mnt/server\nmkdir -p /mnt/server/.local/bin /mnt/server/data/posts\nif [[ -z \"$(ls -A /mnt/server/data/posts)\" ]] && [[ -d /mnt/server/posts ]]; then\n  cp -n /mnt/server/posts/* /mnt/server/data/posts/ 2>/dev/null || true\nfi\n\n# uv is a static binary and is available in the runtime image as well.\ncurl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/mnt/server/.local/bin INSTALLER_NO_MODIFY_PATH=1 sh\nchmod +x /mnt/server/.local/bin/uv\necho \"[install] Bot checkout ready. Dependencies are synced on first start.\"\n"
+    }
+  },
+  "variables": [
+    {
+      "name": "Git Repository",
+      "description": "HTTPS repository address for the HungerNet Bot source.",
+      "env_variable": "GIT_ADDRESS",
+      "default_value": "https://github.com/HungerNet/Bot.git",
+      "user_viewable": true,
+      "user_editable": false,
+      "rules": "required|string|max:500",
+      "field_type": "text"
+    },
+    {
+      "name": "Git Branch",
+      "description": "Branch to install and optionally auto-update.",
+      "env_variable": "GIT_BRANCH",
+      "default_value": "master",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|max:120",
+      "field_type": "text"
+    },
+    {
+      "name": "Git Username",
+      "description": "Only for private repositories. Used during installation and not stored in the remote URL.",
+      "env_variable": "GIT_USERNAME",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "nullable|string|max:120",
+      "field_type": "text"
+    },
+    {
+      "name": "Git Access Token",
+      "description": "Read-only token for private source repositories.",
+      "env_variable": "GIT_ACCESS_TOKEN",
+      "default_value": "",
+      "user_viewable": false,
+      "user_editable": true,
+      "rules": "nullable|string|max:255",
+      "field_type": "text"
+    },
+    {
+      "name": "Auto Update",
+      "description": "Pull the configured Git branch on every start.",
+      "env_variable": "AUTO_UPDATE",
+      "default_value": "1",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|boolean",
+      "field_type": "text"
+    },
+    {
+      "name": "Discord Bot Token",
+      "description": "Bot token from the Discord Developer Portal.",
+      "env_variable": "DISCORD_TOKEN",
+      "default_value": "",
+      "user_viewable": false,
+      "user_editable": true,
+      "rules": "required|string|max:200",
+      "field_type": "text"
+    },
+    {
+      "name": "Panel URL",
+      "description": "Calagopus panel base URL.",
+      "env_variable": "PANEL_URL",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|url|max:255",
+      "field_type": "text"
+    },
+    {
+      "name": "Panel API Key",
+      "description": "Calagopus API key with access to the configured Minecraft server.",
+      "env_variable": "PANEL_API_KEY",
+      "default_value": "",
+      "user_viewable": false,
+      "user_editable": true,
+      "rules": "required|string|max:255",
+      "field_type": "text"
+    },
+    {
+      "name": "Minecraft Server ID",
+      "description": "Calagopus server UUID or short ID.",
+      "env_variable": "SERVER_ID",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|max:100",
+      "field_type": "text"
+    },
+    {
+      "name": "Minecraft Server Name",
+      "description": "Display name used in Discord messages.",
+      "env_variable": "SERVER_NAME",
+      "default_value": "Hunger SMP",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|max:100",
+      "field_type": "text"
+    },
+    {
+      "name": "Minecraft Server Address",
+      "description": "Public hostname used for server status messages and HungerBridge URL fallback.",
+      "env_variable": "SERVER_DOMAIN",
+      "default_value": "localhost",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|max:255",
+      "field_type": "text"
+    },
+    {
+      "name": "Minecraft Server Port",
+      "description": "Public game server port. This is separate from the container's SERVER_PORT allocation.",
+      "env_variable": "MINECRAFT_SERVER_PORT",
+      "default_value": "25565",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|integer|between:1,65535",
+      "field_type": "text"
+    },
+    {
+      "name": "Server Staff Role ID",
+      "description": "Discord role allowed to use Minecraft admin commands.",
+      "env_variable": "SERVER_STAFF_ROLE_ID",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|integer|min:1",
+      "field_type": "text"
+    },
+    {
+      "name": "Notification Channel ID",
+      "description": "Discord channel for ready and HungerBridge notifications.",
+      "env_variable": "NOTIFICATION_CHANNEL_ID",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|integer|min:1",
+      "field_type": "text"
+    },
+    {
+      "name": "Bot Owner User ID",
+      "description": "Discord user ID for critical alerts and owner privileges.",
+      "env_variable": "OWNER_ID",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|integer|min:1",
+      "field_type": "text"
+    },
+    {
+      "name": "HungerBridge URL",
+      "description": "HungerBridge endpoint reachable from this container.",
+      "env_variable": "BRIDGE_URL",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|url|max:255",
+      "field_type": "text"
+    },
+    {
+      "name": "HungerBridge Token ID",
+      "description": "Token ID used for CalagoAPI Minecraft operations.",
+      "env_variable": "BRIDGE_TOKEN_ID",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|max:100",
+      "field_type": "text"
+    },
+    {
+      "name": "HungerBridge Token Secret",
+      "description": "64-character HungerBridge token secret.",
+      "env_variable": "BRIDGE_TOKEN_SECRET",
+      "default_value": "",
+      "user_viewable": false,
+      "user_editable": true,
+      "rules": "required|string|size:64|regex:/^[0-9A-Fa-f]{64}$/",
+      "field_type": "text"
+    },
+    {
+      "name": "HungerBridge Webhook Token",
+      "description": "Shared secret checked by the HungerCore webhook receiver.",
+      "env_variable": "BRIDGE_WEBHOOK_TOKEN",
+      "default_value": "",
+      "user_viewable": false,
+      "user_editable": true,
+      "rules": "required|string|min:16|max:255",
+      "field_type": "text"
+    },
+    {
+      "name": "GitHub Webhook Secret",
+      "description": "Secret configured on the organization or repository webhook.",
+      "env_variable": "GITHUB_WEBHOOK_SECRET",
+      "default_value": "",
+      "user_viewable": false,
+      "user_editable": true,
+      "rules": "required|string|min:16|max:255",
+      "field_type": "text"
+    },
+    {
+      "name": "HungerBridge Webhook Port",
+      "description": "Allocate this as an additional container port and keep the values in sync. The primary SERVER_PORT is used for GitHub webhooks.",
+      "env_variable": "BRIDGE_WEBHOOK_PORT",
+      "default_value": "8081",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|integer|between:1,65535",
+      "field_type": "text"
+    },
+    {
+      "name": "Webhook Bind Host",
+      "description": "Bind address for both webhook listeners. Keep 0.0.0.0 for container networking.",
+      "env_variable": "WEBHOOK_HOST",
+      "default_value": "0.0.0.0",
+      "user_viewable": true,
+      "user_editable": false,
+      "rules": "required|string|max:100",
+      "field_type": "text"
+    },
+    {
+      "name": "Database Path",
+      "description": "Persistent SQLite path. The default is under the data directory.",
+      "env_variable": "DATABASE_PATH",
+      "default_value": "/home/container/data/hungernetbot.sqlite3",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|max:500",
+      "field_type": "text"
+    },
+    {
+      "name": "Posts Directory",
+      "description": "Persistent directory containing user-created .md and .yaml post files.",
+      "env_variable": "POSTS_DIRECTORY",
+      "default_value": "/home/container/data/posts",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|max:500",
+      "field_type": "text"
+    },
+    {
+      "name": "Development Guild IDs",
+      "description": "Optional comma-separated Discord guild IDs for immediate slash command sync.",
+      "env_variable": "DEV_GUILD_IDS",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "nullable|string|max:500",
+      "field_type": "text"
+    }
+  ]
+}

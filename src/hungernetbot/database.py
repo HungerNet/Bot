@@ -1,0 +1,164 @@
+import aiosqlite
+from dataclasses import dataclass
+from pathlib import Path
+
+
+EVENT_CATEGORIES = ('issues', 'pulls', 'reviews', 'pushes', 'releases', 'ci')
+
+_SCHEMA = '''
+CREATE TABLE IF NOT EXISTS guilds (
+    guild_id INTEGER PRIMARY KEY,
+    default_channel_id INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS linked_repos (
+    guild_id INTEGER NOT NULL,
+    owner TEXT NOT NULL,
+    name TEXT NOT NULL,
+    channel_id INTEGER,
+    PRIMARY KEY (guild_id, owner, name)
+);
+
+CREATE INDEX IF NOT EXISTS linked_repos_by_repository
+    ON linked_repos (owner, name);
+
+CREATE TABLE IF NOT EXISTS channel_routes (
+    guild_id INTEGER NOT NULL,
+    owner TEXT NOT NULL,
+    name TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    channel_id INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, owner, name, event_type)
+);
+'''
+
+
+@dataclass
+class LinkedRepo:
+    guild_id: int
+    owner: str
+    name: str
+    channel_id: int
+
+    @property
+    def full_name(self):
+        return f'{self.owner}/{self.name}'
+
+
+class Database:
+    def __init__(self, path):
+        self.path = Path(path)
+        self.connection = None
+
+    async def connect(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.connection = await aiosqlite.connect(self.path)
+        self.connection.row_factory = aiosqlite.Row
+        await self.connection.executescript(_SCHEMA)
+        await self.connection.commit()
+
+    async def close(self):
+        if self.connection is not None:
+            await self.connection.close()
+            self.connection = None
+
+    def _conn(self):
+        if self.connection is None:
+            raise RuntimeError('Database.connect() must be called first.')
+        return self.connection
+
+    async def link_repo(self, guild_id, owner, name, channel_id=None):
+        connection = self._conn()
+        await connection.execute(
+            '''
+            INSERT INTO guilds (guild_id, default_channel_id)
+            VALUES (?, ?)
+            ON CONFLICT(guild_id) DO UPDATE SET
+                default_channel_id = COALESCE(excluded.default_channel_id, guilds.default_channel_id)
+            ''',
+            (guild_id, channel_id),
+        )
+        await connection.execute(
+            '''
+            INSERT INTO linked_repos (guild_id, owner, name, channel_id)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(guild_id, owner, name) DO UPDATE SET
+                channel_id = COALESCE(excluded.channel_id, linked_repos.channel_id)
+            ''',
+            (guild_id, owner.lower(), name.lower(), channel_id),
+        )
+        await connection.commit()
+
+    async def unlink_repo(self, guild_id, owner, name):
+        connection = self._conn()
+        cursor = await connection.execute(
+            'DELETE FROM linked_repos WHERE guild_id = ? AND owner = ? AND name = ?',
+            (guild_id, owner.lower(), name.lower()),
+        )
+        await connection.execute(
+            'DELETE FROM channel_routes WHERE guild_id = ? AND owner = ? AND name = ?',
+            (guild_id, owner.lower(), name.lower()),
+        )
+        await connection.commit()
+        return cursor.rowcount > 0
+
+    async def list_repos(self, guild_id):
+        async with self._conn().execute(
+            'SELECT guild_id, owner, name, channel_id FROM linked_repos '
+            'WHERE guild_id = ? ORDER BY owner, name',
+            (guild_id,),
+        ) as cursor:
+            rows = await cursor.fetchall()
+        return [LinkedRepo(**dict(row)) for row in rows]
+
+    async def find_repo_links(self, owner, name):
+        async with self._conn().execute(
+            'SELECT guild_id, owner, name, channel_id FROM linked_repos '
+            'WHERE owner = ? AND name = ?',
+            (owner.lower(), name.lower()),
+        ) as cursor:
+            rows = await cursor.fetchall()
+        return [LinkedRepo(**dict(row)) for row in rows]
+
+    async def set_channel_route(self, guild_id, owner, name, event_type, channel_id):
+        if event_type not in EVENT_CATEGORIES:
+            raise ValueError(f'Unknown GitHub event category: {event_type}')
+        connection = self._conn()
+        await connection.execute(
+            '''
+            INSERT INTO linked_repos (guild_id, owner, name)
+            VALUES (?, ?, ?)
+            ON CONFLICT(guild_id, owner, name) DO NOTHING
+            ''',
+            (guild_id, owner.lower(), name.lower()),
+        )
+        await connection.execute(
+            '''
+            INSERT INTO channel_routes (guild_id, owner, name, event_type, channel_id)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(guild_id, owner, name, event_type) DO UPDATE SET
+                channel_id = excluded.channel_id
+            ''',
+            (guild_id, owner.lower(), name.lower(), event_type, channel_id),
+        )
+        await connection.commit()
+
+    async def resolve_target_channel(self, link, event_type):
+        async with self._conn().execute(
+            '''
+            SELECT channel_id FROM channel_routes
+            WHERE guild_id = ? AND owner = ? AND name = ? AND event_type = ?
+            ''',
+            (link.guild_id, link.owner, link.name, event_type),
+        ) as cursor:
+            route = await cursor.fetchone()
+        if route is not None:
+            return route['channel_id']
+        if link.channel_id is not None:
+            return link.channel_id
+        async with self._conn().execute(
+            'SELECT default_channel_id FROM guilds WHERE guild_id = ?',
+            (link.guild_id,),
+        ) as cursor:
+            guild = await cursor.fetchone()
+        return guild['default_channel_id'] if guild else None

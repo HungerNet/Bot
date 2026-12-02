@@ -1,0 +1,23 @@
+content: 'A new community update is available.'
+embeds:
+  - title: 'What changed'
+    description: 'Read the [update notes](https://example.com/updates).'
+    color: '#C82828'
+    fields:
+      - name: 'Highlights'
+        value: 'New maps and server improvements'
+        inline: false
+poll:
+  question: 'Which feature should we work on next?'
+  duration: 24
+  answers:
+    - 'New maps'
+    - 'More events'
+  multiple: false
+buttons:
+  - label: 'Read more'
+    url: 'https://example.com/updates'
+allowed_mentions:
+  everyone: false
+  users: true
+  roles: true
