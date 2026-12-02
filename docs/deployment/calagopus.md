@@ -1,6 +1,6 @@
 # Bot on Calagopus
 
-The PTDL_v2 egg is [egg/egg-hungernetbot.json](../../egg/egg-hungernetbot.json). It installs this repository, creates a runtime virtual environment with `uv`, and starts the Discord bot and both webhook listeners. Startup installs `uv` into the server's local bin directory if it is missing.
+The PTDL_v2 egg is [egg/egg-hungernetbot.json](../../egg/egg-hungernetbot.json). It installs this repository, creates a runtime virtual environment with `uv`, and starts the Discord bot and both webhook listeners. The installer follows the Platform egg convention: it preserves existing `/home/container` files and places the checkout at `/home/container/Bot` when needed. Startup also accepts root and nested Git checkouts.
 
 ## Package Compatibility
 
