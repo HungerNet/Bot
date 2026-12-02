@@ -20,22 +20,30 @@ The bot reads configuration from environment variables. Secrets are never stored
 | `DISCORD_TOKEN` | Yes | Discord bot token. |
 | `PANEL_URL` | Yes | Calagopus panel base URL. |
 | `PANEL_API_KEY` | Yes | Calagopus API key. |
-| `SERVER_ID` | Yes | Minecraft server UUID or short ID. |
-| `BRIDGE_URL` | Yes | HungerBridge endpoint for the Minecraft server. |
-| `BRIDGE_TOKEN_ID` | Yes | HungerBridge token ID. |
-| `BRIDGE_TOKEN_SECRET` | Yes | HungerBridge token secret. |
 | `BRIDGE_WEBHOOK_TOKEN` | Yes | Shared token for HungerCore's webhook receiver. |
 | `GITHUB_WEBHOOK_SECRET` | Yes | GitHub webhook signing secret. |
-| `SERVER_NAME` | No | Display name; defaults to `Hunger SMP`. |
-| `SERVER_DOMAIN` | No | Public server address; defaults to `localhost`. |
-| `MINECRAFT_SERVER_PORT` | No | Public Minecraft server port; defaults to `25565`. |
 | `WEBHOOK_HOST` | No | Bind address for the shared webhook listener; defaults to `0.0.0.0`. |
 | `WEBHOOK_PORT` | No | Shared GitHub/HungerBridge webhook port; defaults to Calagopus's `SERVER_PORT`, or `8000` outside Calagopus. |
 | `DATABASE_PATH` | No | New SQLite database path; defaults to `./data/hungernetbot.sqlite3`. |
 | `POSTS_DIRECTORY` | No | Named post directory; defaults to `./posts`. |
 | `DEV_GUILD_IDS` | No | Comma-separated guild IDs for immediate slash command sync. |
 
-Set these variables in the process environment or your deployment platform. Rotate credentials that were present in the legacy source before deploying; removing source files does not remove values from Git history.
+Set these variables in the process environment or your deployment platform. Copy `data/config.yaml.example` to `data/config.yaml` and define at least one server.
+
+```yaml
+servers:
+  - name: smp
+    description: Survival Multiplayer Server
+    display-name: SMP
+    calagopus:
+      server-id: 75e88326-0ace-4866-af62-845493ccdced
+    hungerbridge:
+      url: https://smp.example.com
+      token-id: root
+      token-secret: replace-with-hungerbridge-secret
+```
+
+The `name` is the Discord command root and must be lowercase, unique, 1-32 characters, and valid Discord command syntax. The `description` is shown in Discord, `display-name` is used in embeds, and `address` is optional. Bot startup fails if `data/config.yaml` is missing or invalid.
 
 For Calagopus, allocate one `SERVER_PORT`. Both webhook routes share it: `/github/webhook` for GitHub and `/webhook` for HungerBridge.
 
@@ -43,8 +51,8 @@ For Calagopus, allocate one `SERVER_PORT`. Both webhook routes share it: `/githu
 
 - `/settings show`, `/settings staff-role`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. They require Manage Server permission.
 - Settings are independent per Discord server. Without a notification channel, the bot skips channel notifications. Unset staff-role and alert-owner values display as `STAFF` and `OWNER`; the owner is only mentioned in critical alerts and does not bypass staff authorization.
-- `/server status` and `/server players` report server state.
-- `/server admin run`, `/server admin power`, and `/server admin statistics` require the configured staff role.
+- Each configured YAML server name becomes a top-level command group, such as `/smp status`, `/smp players`, and `/smp power`.
+- `/smp admin run` and `/smp admin statistics` require the configured staff role.
 - `/github link`, `/github unlink`, `/github list`, and `/github route` manage repository destinations. These require Manage Server permission.
 - `/post <name>` publishes a configured `.md` or `.yaml` file to the channel where it is invoked. This requires Manage Server permission.
 - `/ping` and `/help` provide bot status and command guidance.

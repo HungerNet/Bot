@@ -62,21 +62,21 @@ def create_bridge_webhook(bot):
         emoji = ':bolt_blue:'
         await send_notification(
             f'{emoji} Restart action sent',
-            {'Server': data.get('server', settings.server_name), 'Details': 'A restart command was issued.'},
+            {'Server': data.get('server', 'Unknown server'), 'Details': 'A restart command was issued.'},
         )
 
     async def server_back_online(data):
         emoji = ':status_online:'
         await send_notification(
             f'{emoji} Server back online',
-            {'Server': data.get('server', settings.server_name), 'Status': 'The server is back online.'},
+            {'Server': data.get('server', 'Unknown server'), 'Status': 'The server is back online.'},
         )
 
     async def server_failed_restart(data):
         emoji = ':status_warning:'
         await send_notification(
             f'{emoji} Server restart failed',
-            {'Server': data.get('server', settings.server_name), 'Status': 'The server failed to restart.'},
+            {'Server': data.get('server', 'Unknown server'), 'Status': 'The server failed to restart.'},
             alert_owner=True,
         )
 
@@ -84,14 +84,14 @@ def create_bridge_webhook(bot):
         emoji = ':clock_white:'
         await send_notification(
             f'{emoji} Restart scheduled',
-            {'Server': data.get('server', settings.server_name), 'Scheduled time': data.get('time', 'Unknown time')},
+            {'Server': data.get('server', 'Unknown server'), 'Scheduled time': data.get('time', 'Unknown time')},
         )
 
     async def validation_failed(data):
         emoji = ':shield_alert:'
         await send_notification(
             f'{emoji} Validation failed',
-            {'Server': data.get('server', settings.server_name), 'Status': 'Panel or server is unreachable.'},
+            {'Server': data.get('server', 'Unknown server'), 'Status': 'Panel or server is unreachable.'},
             alert_owner=True,
         )
 
@@ -100,7 +100,7 @@ def create_bridge_webhook(bot):
         await send_notification(
             f'{emoji} Unexpected error',
             {
-                'Server': data.get('server', settings.server_name),
+                'Server': data.get('server', 'Unknown server'),
                 'Error': truncate(data.get('error', 'No traceback provided'), 1800),
             },
             alert_owner=True,
@@ -110,7 +110,7 @@ def create_bridge_webhook(bot):
         emoji = ':stats_blue:'
         await send_notification(
             f'{emoji} Sampling error',
-            {'Server': data.get('server', settings.server_name), 'Error': 'The API returned invalid values.'},
+            {'Server': data.get('server', 'Unknown server'), 'Error': 'The API returned invalid values.'},
         )
 
     async def unknown_event(data):

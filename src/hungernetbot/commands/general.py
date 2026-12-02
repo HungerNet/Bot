@@ -23,10 +23,17 @@ def register_general_commands(bot):
         github_icon = res(':git_branch:')
         settings_icon = res(':settings_red:')
         posts_icon = res(':hungernet:')
+        server_names = [
+            server.name
+            for server in getattr(getattr(bot, 'settings', None), 'servers', [])
+        ]
+        server_commands = ', '.join(
+            f'`/{name} status`, `/{name} players`, `/{name} power`'
+            for name in server_names
+        )
         embed.add_field(
-            name=f'{server_icon} Server',
-            value='`/server status`, `/server players`, `/server admin run`, '
-                  '`/server admin power`, `/server admin statistics`',
+            name=f'{server_icon} Servers',
+            value=server_commands or 'No servers configured.',
             inline=False,
         )
         embed.add_field(

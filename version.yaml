@@ -1,5 +1,5 @@
 run: true
-version: '1.0-dev.7'
+version: '1.0-dev.8'
 description: |
   Dev 1:
   - Initial release
@@ -15,3 +15,5 @@ description: |
   - Update egg
   Dev 7:
   - Don't show commands in console
+  Dev 8:
+  - Overhauled server configuration

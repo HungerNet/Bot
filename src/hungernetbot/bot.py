@@ -28,7 +28,7 @@ class HungerNetBot(commands.Bot):
         self.settings = settings
         self.database = Database(settings.database_path)
         self.panel = None
-        self.server = None
+        self.servers = {}
         self.bridge_webhook = None
         self._webhook_task = None
         self._ready_notification_sent = False
@@ -36,28 +36,23 @@ class HungerNetBot(commands.Bot):
     async def setup_hook(self):
         self.settings.posts_directory.mkdir(parents=True, exist_ok=True)
         await self.database.connect()
-        enable(
-            'minecraft',
-            config={
-                'bridge_url': self.settings.bridge_url,
-                'bridge_token_id': self.settings.bridge_token_id,
-                'bridge_token_secret': self.settings.bridge_token_secret,
-            },
-        )
+        enable('minecraft')
         self.panel = Panel(
             url=self.settings.panel_url,
             api_key=self.settings.panel_api_key,
             name='HungerNet Panel',
         )
-        self.server = await asyncio.to_thread(
-            self.panel.minecraft.getServer,
-            self.settings.server_id,
-            name=self.settings.server_name,
-            address=f'{self.settings.server_domain}:{self.settings.server_port}',
-            bridge_url=self.settings.bridge_url,
-            bridge_token_id=self.settings.bridge_token_id,
-            bridge_token_secret=self.settings.bridge_token_secret,
-        )
+        for server_config in self.settings.servers:
+            server = await asyncio.to_thread(
+                self.panel.minecraft.getServer,
+                server_config.server_id,
+                name=server_config.display_name or server_config.description,
+                address=server_config.address,
+                bridge_url=server_config.bridge_url,
+                bridge_token_id=server_config.bridge_token_id,
+                bridge_token_secret=server_config.bridge_token_secret,
+            )
+            self.servers[server_config.name] = server
 
         register_commands(self)
         dispatcher = GitHubDispatcher(self, self.database)
@@ -111,8 +106,8 @@ class HungerNetBot(commands.Bot):
             await self.bridge_webhook.stop()
         if self._webhook_task is not None:
             await asyncio.gather(self._webhook_task, return_exceptions=True)
-        if self.server is not None:
-            self.server.closeBridge()
+        for server in self.servers.values():
+            server.closeBridge()
         if self.panel is not None:
             self.panel.close()
         await self.database.close()

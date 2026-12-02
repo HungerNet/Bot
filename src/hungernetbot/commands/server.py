@@ -23,9 +23,11 @@ async def _deny(interaction, bot):
 
 
 class PowerControlView(discord.ui.View):
-    def __init__(self, bot):
+    def __init__(self, bot, server, display_name):
         super().__init__(timeout=30)
         self.bot = bot
+        self.server = server
+        self.display_name = display_name
 
     async def perform(self, interaction, action):
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -33,7 +35,7 @@ class PowerControlView(discord.ui.View):
             await _deny(interaction, self.bot)
             return
         try:
-            await asyncio.to_thread(self.bot.server.powerAction, action)
+            await asyncio.to_thread(self.server.powerAction, action)
         except Exception as exc:
             await interaction.followup.send(
                 embed=branded_embed(':circle_alert: Power action failed', {'Error': truncate(exc, 1000)}),
@@ -41,7 +43,7 @@ class PowerControlView(discord.ui.View):
             )
             return
         await interaction.followup.send(
-            embed=branded_embed(':check: Power action sent', {'Action': action.title()}),
+            embed=branded_embed(':check: Power action sent', {'Server': self.display_name, 'Action': action.title()}),
             ephemeral=True,
         )
 
@@ -62,36 +64,32 @@ class PowerControlView(discord.ui.View):
         await self.perform(interaction, 'kill')
 
 
-def register_server_commands(bot):
-    server_group = app_commands.Group(name='server', description='Check and manage the configured Minecraft server.')
-    admin_group = app_commands.Group(name='admin', description='Staff server controls.')
+def _register_server_group(bot, server_config, server):
+    display_name = server_config.display_name
+    group = app_commands.Group(name=server_config.name, description=server_config.description)
 
-    @server_group.command(name='status', description='Check the configured server status.')
+    @group.command(name='status', description=f'Check {display_name} status.')
     async def status(interaction: discord.Interaction):
         await interaction.response.defer(thinking=True)
         try:
-            online = await asyncio.to_thread(bot.server.isOnline)
+            online = await asyncio.to_thread(server.isOnline)
         except Exception as exc:
             await interaction.followup.send(
                 embed=branded_embed(':circle_alert: Status unavailable', {'Error': truncate(exc, 1000)}),
                 ephemeral=True,
             )
             return
-        label = 'Online' if online else 'Offline'
         await interaction.followup.send(
-            embed=branded_embed(
-                f'{status_emoji(online)} {bot.settings.server_name}',
-                {'Status': label},
-            )
+            embed=branded_embed(f'{status_emoji(online)} {display_name}', {'Status': 'Online' if online else 'Offline'})
         )
 
-    @server_group.command(name='players', description='List online players on the server.')
+    @group.command(name='players', description=f'List players on {display_name}.')
     async def players(interaction: discord.Interaction):
         await interaction.response.defer(thinking=True)
 
         def read_players():
-            count = bot.server.bridge.getPlayerCount()
-            result = bot.server.bridge.getPlayers()
+            count = server.bridge.getPlayerCount()
+            result = server.bridge.getPlayers()
             if isinstance(result, dict):
                 result = result.get('players', [])
             if isinstance(result, list):
@@ -111,36 +109,14 @@ def register_server_commands(bot):
                 ephemeral=True,
             )
             return
-        output_text = '\n'.join(names) if names else 'No players online.'
-        player_icon = ':players:'
         await interaction.followup.send(
             embed=branded_embed(
-                f'{player_icon} {bot.settings.server_name} players',
-                {'Count': str(count), 'Players': output_text},
+                f':players: {display_name} players',
+                {'Count': str(count), 'Players': '\n'.join(names) if names else 'No players online.'},
             )
         )
 
-    @admin_group.command(name='run', description='Run a command on the Minecraft server.')
-    @app_commands.describe(command='Console command to run')
-    async def run_command(interaction: discord.Interaction, command: str):
-        await interaction.response.defer(thinking=True, ephemeral=True)
-        if not await _authorized(interaction, bot):
-            await _deny(interaction, bot)
-            return
-        try:
-            output = await asyncio.to_thread(bot.server.sendCommand, command, show_console=False)
-        except Exception as exc:
-            output = f'Error: {exc}'
-        output_text = truncate(output or 'No output', 900)
-        await interaction.followup.send(
-            embed=branded_embed(
-                ':terminal_blue: Console command',
-                {'Command': f'`{truncate(command, 900)}`', 'Output': f'```\n{output_text}```'},
-            ),
-            ephemeral=True,
-        )
-
-    @admin_group.command(name='power', description='Open server power controls or run a specific action.')
+    @group.command(name='power', description=f'Open power controls for {display_name}.')
     @app_commands.describe(action='Optional action to perform immediately')
     @app_commands.choices(action=[
         app_commands.Choice(name='Start', value='start'),
@@ -155,19 +131,18 @@ def register_server_commands(bot):
             return
         if action is None:
             try:
-                online = await asyncio.to_thread(bot.server.isOnline)
+                online = await asyncio.to_thread(server.isOnline)
                 status = 'Online' if online else 'Offline'
             except Exception as exc:
                 status = f'Unavailable: {truncate(exc, 700)}'
-            power_icon = ':circle_power_yellow:'
             await interaction.followup.send(
-                embed=branded_embed(f'{power_icon} {bot.settings.server_name} power', {'Status': status}),
-                view=PowerControlView(bot),
+                embed=branded_embed(f':circle_power_yellow: {display_name} power', {'Status': status}),
+                view=PowerControlView(bot, server, display_name),
                 ephemeral=True,
             )
             return
         try:
-            await asyncio.to_thread(bot.server.powerAction, action.value)
+            await asyncio.to_thread(server.powerAction, action.value)
         except Exception as exc:
             await interaction.followup.send(
                 embed=branded_embed(':circle_alert: Power action failed', {'Error': truncate(exc, 1000)}),
@@ -175,11 +150,32 @@ def register_server_commands(bot):
             )
             return
         await interaction.followup.send(
-            embed=branded_embed(':check: Power action sent', {'Action': action.name}),
+            embed=branded_embed(':check: Power action sent', {'Server': display_name, 'Action': action.name}),
             ephemeral=True,
         )
 
-    @admin_group.command(name='statistics', description='Show server resource and Minecraft statistics.')
+    admin_group = app_commands.Group(name='admin', description=f'Staff controls for {display_name}.')
+
+    @admin_group.command(name='run', description=f'Run a console command on {display_name}.')
+    @app_commands.describe(command='Console command to run')
+    async def run_command(interaction: discord.Interaction, command: str):
+        await interaction.response.defer(thinking=True, ephemeral=True)
+        if not await _authorized(interaction, bot):
+            await _deny(interaction, bot)
+            return
+        try:
+            output = await asyncio.to_thread(server.sendCommand, command, show_console=False)
+        except Exception as exc:
+            output = f'Error: {exc}'
+        await interaction.followup.send(
+            embed=branded_embed(
+                ':terminal_blue: Console command',
+                {'Server': display_name, 'Command': f'`{truncate(command, 900)}`', 'Output': f'```\n{truncate(output or "No output", 900)}```'},
+            ),
+            ephemeral=True,
+        )
+
+    @admin_group.command(name='statistics', description=f'Show statistics for {display_name}.')
     async def statistics(interaction: discord.Interaction):
         await interaction.response.defer(thinking=True, ephemeral=True)
         if not await _authorized(interaction, bot):
@@ -187,16 +183,16 @@ def register_server_commands(bot):
             return
 
         def read_statistics():
-            bot.server.refresh()
+            server.refresh()
             return {
-                'status': bot.server.getStatus(),
-                'RAM': bot.server.getRAM(gb=True),
-                'CPU': bot.server.getCPU(),
-                'Disk': bot.server.getDisk(gb=True),
-                'Network in': bot.server.getNetworkIn(),
-                'Network out': bot.server.getNetworkOut(),
-                'Uptime': bot.server.getUptime(formatted=True),
-                'TPS': bot.server.bridge.getTPS('1m'),
+                'status': server.getStatus(),
+                'RAM': server.getRAM(gb=True),
+                'CPU': server.getCPU(),
+                'Disk': server.getDisk(gb=True),
+                'Network in': server.getNetworkIn(),
+                'Network out': server.getNetworkOut(),
+                'Uptime': server.getUptime(formatted=True),
+                'TPS': server.bridge.getTPS('1m'),
             }
 
         try:
@@ -208,26 +204,26 @@ def register_server_commands(bot):
             )
             return
 
-        status_icon = status_emoji(stats['status'] == 'running')
-        statistics_icon = ':statistics:'
-        cpu = stats['CPU']
-        ram = stats['RAM']
-        disk = stats['Disk']
-        network_in = stats['Network in']
-        network_out = stats['Network out']
-        fields = {
-            f'{status_icon} Status': stats['status'],
-            f'{statistics_icon} CPU': f'{cpu}%',
-            'RAM': f'{ram} GiB',
-            'Disk': f'{disk} GiB',
-            'Network': f'In {network_in} MiB · Out {network_out} MiB',
-            'Uptime': str(stats['Uptime']),
-            'TPS (1m)': str(stats['TPS']),
-        }
         await interaction.followup.send(
-            embed=branded_embed(f'{statistics_icon} {bot.settings.server_name} statistics', fields),
+            embed=branded_embed(
+                f':statistics: {display_name} statistics',
+                {
+                    f'{status_emoji(stats["status"] == "running")} Status': stats['status'],
+                    ':statistics: CPU': f"{stats['CPU']}%",
+                    'RAM': f"{stats['RAM']} GiB",
+                    'Disk': f"{stats['Disk']} GiB",
+                    'Network': f"In {stats['Network in']} MiB · Out {stats['Network out']} MiB",
+                    'Uptime': str(stats['Uptime']),
+                    'TPS (1m)': str(stats['TPS']),
+                },
+            ),
             ephemeral=True,
         )
 
-    server_group.add_command(admin_group)
-    bot.tree.add_command(server_group)
+    group.add_command(admin_group)
+    bot.tree.add_command(group)
+
+
+def register_server_commands(bot):
+    for server_config in bot.settings.servers:
+        _register_server_group(bot, server_config, bot.servers[server_config.name])
