@@ -68,15 +68,15 @@ class HungerNetBot(commands.Bot):
         self.bridge_webhook.app.include_router(createGithubRouter(self.settings, dispatcher))
         self._webhook_task = asyncio.create_task(self.bridge_webhook.start(), name='webhook-server')
 
+        synced = await self.tree.sync()
+        logger.info('Synced %d global command(s).', len(synced))
+
         if self.settings.dev_guild_ids:
             for guild_id in self.settings.dev_guild_ids:
                 guild = discord.Object(id=guild_id)
                 self.tree.copy_global_to(guild=guild)
                 synced = await self.tree.sync(guild=guild)
                 logger.info('Synced %d command(s) to development guild %d.', len(synced), guild_id)
-        else:
-            synced = await self.tree.sync()
-            logger.info('Synced %d global command(s).', len(synced))
 
     async def on_ready(self):
         logger.info('Logged in as %s; connected to %d guild(s).', self.user, len(self.guilds))
