@@ -1,5 +1,5 @@
-run: false
-version: '1.0-alpha.6'
+run: true
+version: '1.0-alpha.8'
 description: |
   Dev 1:
   - Initial release
@@ -46,3 +46,5 @@ description: |
   Alpha 7:
   - Fixed GitHub SHA rendering in embeds
   - Added emoji and custom emoji support to posts
+  Alpha 8:
+  - Fixed emoji parsing

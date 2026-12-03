@@ -1,7 +1,7 @@
 from mapres import datamap
 
 
-@datamap.colons
+@datamap.colons(missing_key='raw')
 class EmojiMap:
     status_online: str = '<:power_green:1529935734193262793>'
     status_offline: str = '<:power_red:1529935731613630575>'

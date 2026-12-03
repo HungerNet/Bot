@@ -15,9 +15,10 @@ def testLoadsMarkdownAsMessageContent(tmp_path):
 
 
 def testResolvesBotEmojisInMarkdownAndYaml(tmp_path):
-    (tmp_path / 'hello.md').write_text('Hello :check:', encoding='utf-8')
+    (tmp_path / 'hello.md').write_text('Hello :check: :gear:', encoding='utf-8')
     markdown = loadPost('hello', tmp_path)
     assert '<:check:' in markdown.content
+    assert ':gear:' in markdown.content
 
     (tmp_path / 'release.yaml').write_text(
         '''
