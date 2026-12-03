@@ -18,6 +18,23 @@ from .webhooks import createBridgeWebhook
 logger = logging.getLogger(__name__)
 
 
+async def _syncCommands(tree, dev_guild_ids):
+    if not dev_guild_ids:
+        synced = await tree.sync()
+        logger.info('Synced %d global command(s).', len(synced))
+        return
+
+    for guild_id in dev_guild_ids:
+        guild = discord.Object(id=guild_id)
+        tree.copy_global_to(guild=guild)
+        synced = await tree.sync(guild=guild)
+        logger.info('Synced %d command(s) to development guild %d.', len(synced), guild_id)
+
+    tree.clear_commands(guild=None)
+    await tree.sync()
+    logger.info('Cleared global commands while development-guild sync is enabled.')
+
+
 class HungerNetBot(commands.Bot):
     def __init__(self, settings: SettingsManager):
         super().__init__(
@@ -68,15 +85,7 @@ class HungerNetBot(commands.Bot):
         self.bridge_webhook.app.include_router(createGithubRouter(self.settings, dispatcher))
         self._webhook_task = asyncio.create_task(self.bridge_webhook.start(), name='webhook-server')
 
-        synced = await self.tree.sync()
-        logger.info('Synced %d global command(s).', len(synced))
-
-        if self.settings.dev_guild_ids:
-            for guild_id in self.settings.dev_guild_ids:
-                guild = discord.Object(id=guild_id)
-                self.tree.copy_global_to(guild=guild)
-                synced = await self.tree.sync(guild=guild)
-                logger.info('Synced %d command(s) to development guild %d.', len(synced), guild_id)
+        await _syncCommands(self.tree, self.settings.dev_guild_ids)
 
     async def on_ready(self):
         logger.info('Logged in as %s; connected to %d guild(s).', self.user, len(self.guilds))
@@ -99,12 +108,17 @@ class HungerNetBot(commands.Bot):
                     )
                     continue
             if isinstance(channel, discord.abc.Messageable):
+                command_scope = (
+                    discord.Object(id=self.settings.dev_guild_ids[0])
+                    if self.settings.dev_guild_ids
+                    else None
+                )
                 await channel.send(
                     embed=brandedEmbed(
                         'HungerNet Bot ready',
                         {
                             'Status': f'{statusEmoji(True)} Online',
-                            'Commands': f'{len(self.tree.get_commands())} slash commands loaded',
+                            'Commands': f'{len(self.tree.get_commands(guild=command_scope))} slash commands loaded',
                         },
                     )
                 )
