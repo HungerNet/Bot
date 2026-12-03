@@ -57,7 +57,7 @@ def testPushEmbedUsesCommitShaInDescriptionWithoutTitleLink():
     assert category == 'pushes'
     assert embed.url is None
     assert embed.footer.text == 'owner/demo'
-    assert '`abcdef1`' in embed.description
+    assert '[`abcdef1`](https://github.com/owner/demo/commit/abcdef1234567890)' in embed.description
 
 
 def testFailedWorkflowMentionsOnlyTheOwner():

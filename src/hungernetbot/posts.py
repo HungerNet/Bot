@@ -3,6 +3,7 @@ from pathlib import Path
 
 import discord
 import yaml
+from mapres import res
 
 
 _ALLOWED_POST_KEYS = {
@@ -60,7 +61,7 @@ def loadPost(name, directory):
     path = resolvePost(name, directory)
     if path.suffix.lower() == '.md':
         return PostDefinition(
-            content=path.read_text(encoding='utf-8'),
+            content=res(path.read_text(encoding='utf-8'), passes=1),
             embeds=[],
             poll=None,
             attachments=[],
@@ -86,6 +87,7 @@ def loadPost(name, directory):
     content = definition.get('content', '')
     if not isinstance(content, str):
         raise ValueError('The post content must be a string.')
+    content = res(content, passes=1)
 
     embed_values = definition.get('embeds', [])
     if not isinstance(embed_values, list) or len(embed_values) > 10:
@@ -110,7 +112,7 @@ def loadPost(name, directory):
 def _build_embed(value):
     if not isinstance(value, dict):
         raise ValueError('Each embed must be a mapping.')
-    embed_data = dict(value)
+    embed_data = _resolve_embed_data(value)
     color = embed_data.get('color')
     if isinstance(color, str):
         try:
@@ -121,6 +123,29 @@ def _build_embed(value):
         return discord.Embed.from_dict(embed_data)
     except (TypeError, ValueError) as exc:
         raise ValueError(f'Invalid embed definition: {exc}') from exc
+
+
+def _resolve_embed_data(value):
+    resolved = dict(value)
+
+    def resolve_strings(item):
+        if isinstance(item, str):
+            return res(item, passes=1)
+        if isinstance(item, list):
+            return [resolve_strings(child) for child in item]
+        if isinstance(item, dict):
+            return {
+                key: resolve_strings(child)
+                for key, child in item.items()
+            }
+        return item
+
+    for key in ('title', 'description', 'url', 'timestamp', 'author', 'footer', 'image', 'thumbnail', 'fields', 'provider', 'video'):
+        if key in resolved:
+            if key in {'url', 'timestamp', 'image', 'thumbnail', 'provider', 'video'}:
+                continue
+            resolved[key] = resolve_strings(resolved[key])
+    return resolved
 
 
 def _build_poll(value):
@@ -142,12 +167,16 @@ def _build_poll(value):
     if not isinstance(multiple, bool):
         raise ValueError('Poll multiple must be true or false.')
 
+    question = res(question, passes=1)
     poll = discord.Poll(question=question, duration=duration, multiple=multiple)
     for answer in answers:
         if isinstance(answer, str):
-            poll.add_answer(text=answer)
+            poll.add_answer(text=res(answer, passes=1))
         elif isinstance(answer, dict) and isinstance(answer.get('text'), str):
-            poll.add_answer(text=answer['text'], emoji=answer.get('emoji'))
+            poll.add_answer(
+                text=res(answer['text'], passes=1),
+                emoji=res(answer['emoji'], passes=1) if isinstance(answer.get('emoji'), str) else None,
+            )
         else:
             raise ValueError('Poll answers must be strings or mappings with a text field.')
     return poll
@@ -187,7 +216,7 @@ def _build_view(buttons):
             raise ValueError('Each button must be a mapping.')
         if set(button) - {'label', 'url', 'emoji', 'disabled'}:
             raise ValueError('Only link buttons are supported in post files.')
-        label = button.get('label')
+        label = res(button.get('label'), passes=1) if isinstance(button.get('label'), str) else button.get('label')
         url = button.get('url')
         if not isinstance(label, str) or not label.strip():
             raise ValueError('Each link button requires a non-empty label.')
@@ -201,7 +230,7 @@ def _build_view(buttons):
                 label=label,
                 style=discord.ButtonStyle.link,
                 url=url,
-                emoji=button.get('emoji'),
+                emoji=res(button['emoji'], passes=1) if isinstance(button.get('emoji'), str) else None,
                 disabled=disabled,
             )
         )

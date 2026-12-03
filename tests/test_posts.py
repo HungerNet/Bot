@@ -14,6 +14,43 @@ def testLoadsMarkdownAsMessageContent(tmp_path):
     assert post.view is None
 
 
+def testResolvesBotEmojisInMarkdownAndYaml(tmp_path):
+    (tmp_path / 'hello.md').write_text('Hello :check:', encoding='utf-8')
+    markdown = loadPost('hello', tmp_path)
+    assert '<:check:' in markdown.content
+
+    (tmp_path / 'release.yaml').write_text(
+        '''
+content: ':circle_check: Ready'
+embeds:
+  - title: ':hungernet: Project'
+    description: 'Status: :success:'
+    footer:
+      text: ':git_commit: Release'
+buttons:
+  - label: ':git_branch: Repository'
+    emoji: ':git_package:'
+    url: https://example.com/repository
+poll:
+  question: ':list_blue: Choose'
+  answers:
+    - text: ':check: Yes'
+      emoji: ':success:'
+    - 'No'
+''',
+        encoding='utf-8',
+    )
+
+    post = loadPost('release', tmp_path)
+    assert '<:circle_check:' in post.content
+    assert '<:hungernet:' in post.embeds[0].title
+    assert '<:check:' in post.embeds[0].description
+    assert '<:git_commit:' in post.embeds[0].footer.text
+    assert '<:git_branch:' in post.view.children[0].label
+    assert post.view.children[0].emoji.name == 'git_package'
+    assert post.poll.answers[0].emoji.name == 'check'
+
+
 def testLoadsStructuredDiscordMessage(tmp_path):
     (tmp_path / 'release.yaml').write_text(
         '''

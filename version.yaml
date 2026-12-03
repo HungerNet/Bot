@@ -43,3 +43,6 @@ description: |
   - Embed style updates
   Alpha 6:
   - Removed `allowed_mentions` support and logic from `/post`
+  Alpha 7:
+  - Fixed GitHub SHA rendering in embeds
+  - Added emoji and custom emoji support to posts

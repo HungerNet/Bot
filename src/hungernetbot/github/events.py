@@ -69,7 +69,7 @@ def _build_pull_request(payload):
 
     body = pull.get('body') if action == 'opened' else None
     sha = (pull.get('head') or {}).get('sha')
-    embed = _base_embed(payload, f'{label} · #{number} {title}', None, color, _appendSha(body, sha))
+    embed = _base_embed(payload, f'{label} · #{number} {title}', None, color, _appendSha(body, sha, _commitUrl(payload, sha)))
     head = (pull.get('head') or {}).get('ref')
     base = (pull.get('base') or {}).get('ref')
     if head and base:
@@ -104,7 +104,7 @@ def _build_review(payload):
     title = pull.get('title') or '(no title)'
     number = pull.get('number', '?')
     sha = review.get('commit_id')
-    embed = _base_embed(payload, f'{label} on #{number} {title}', None, color, _appendSha(review.get('body'), sha))
+    embed = _base_embed(payload, f'{label} on #{number} {title}', None, color, _appendSha(review.get('body'), sha, _commitUrl(payload, sha)))
     return embed, False
 
 
@@ -142,8 +142,11 @@ def _build_push(payload):
     for commit in commits[:10]:
         message = (commit.get('message') or '').splitlines()
         message = message[0] if message else '(no message)'
-        sha = (commit.get('id') or '')[:7]
-        lines.append(f'{_truncate(message, 90)} · `{sha}`' if sha else _truncate(message, 90))
+        full_sha = commit.get('id') or ''
+        sha = full_sha[:7]
+        url = commit.get('url')
+        sha_text = f'[`{sha}`]({url})' if sha and url else f'`{sha}`' if sha else None
+        lines.append(f'{_truncate(message, 90)} · {sha_text}' if sha_text else _truncate(message, 90))
     if len(commits) > 10:
         lines.append(f'And {len(commits) - 10} more commit(s)')
     embed = _base_embed(payload, label, None, color, '\n'.join(lines) or None)
@@ -201,7 +204,7 @@ def _build_workflow(payload):
         embed.add_field(name='Commit', value=_truncate(message[0], 1024), inline=False)
     sha = workflow.get('head_sha')
     if sha:
-        embed.description = _appendSha(embed.description, sha)
+        embed.description = _appendSha(embed.description, sha, _commitUrl(payload, sha))
     event_name = workflow.get('event')
     if event_name:
         embed.add_field(name='Trigger', value=f'`{event_name}`', inline=True)
@@ -235,10 +238,24 @@ def _base_embed(payload, title, url, color, description):
     return embed
 
 
-def _appendSha(description, sha):
+def _commitUrl(payload, sha):
+    if not isinstance(sha, str) or not sha:
+        return None
+    repo = payload.get('repository') or {}
+    base_url = repo.get('html_url')
+    if not base_url:
+        owner = (repo.get('owner') or {}).get('login')
+        name = repo.get('name')
+        if owner and name:
+            base_url = f'https://github.com/{owner}/{name}'
+    return f'{base_url}/commit/{sha}' if base_url else None
+
+
+def _appendSha(description, sha, url=None):
     if not isinstance(sha, str) or not sha:
         return description
-    line = f'Commit: `{sha[:7]}`'
+    short_sha = sha[:7]
+    line = f'Commit: [`{short_sha}`]({url})' if url else f'Commit: `{short_sha}`'
     if not description:
         return line
     return f'{description}\n\n{line}'
