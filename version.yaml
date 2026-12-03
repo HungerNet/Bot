@@ -1,4 +1,4 @@
 run: true
-version: '1.0-alpha.10'
+version: '1.0-alpha.11'
 description: |
   Fix bot to sync commands to development guilds and global commands correctly
