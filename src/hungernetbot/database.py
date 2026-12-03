@@ -4,6 +4,7 @@ from pathlib import Path
 
 
 EVENT_CATEGORIES = ('issues', 'pulls', 'reviews', 'pushes', 'releases', 'ci')
+RELEASE_CHANNELS = ('dev', 'alpha', 'beta', 'stable')
 
 _SCHEMA = '''
 CREATE TABLE IF NOT EXISTS guilds (
@@ -43,6 +44,12 @@ CREATE TABLE IF NOT EXISTS guild_github_categories (
     event_type TEXT NOT NULL,
     enabled INTEGER NOT NULL,
     PRIMARY KEY (guild_id, event_type)
+);
+
+CREATE TABLE IF NOT EXISTS guild_github_release_channels (
+    guild_id INTEGER NOT NULL,
+    release_channel TEXT NOT NULL,
+    PRIMARY KEY (guild_id, release_channel)
 );
 '''
 
@@ -221,6 +228,31 @@ class Database:
         ) as cursor:
             row = await cursor.fetchone()
         return bool(row['enabled']) if row is not None else True
+
+    async def setGuildReleaseChannels(self, guildId, channels):
+        channels = set(channels)
+        if not channels or not channels <= set(RELEASE_CHANNELS):
+            raise ValueError(f'Release channels must be selected from {RELEASE_CHANNELS}.')
+        connection = self._conn()
+        await connection.execute(
+            'DELETE FROM guild_github_release_channels WHERE guild_id = ?',
+            (guildId,),
+        )
+        await connection.executemany(
+            'INSERT INTO guild_github_release_channels (guild_id, release_channel) VALUES (?, ?)',
+            [(guildId, channel) for channel in RELEASE_CHANNELS if channel in channels],
+        )
+        await connection.commit()
+
+    async def getGuildReleaseChannels(self, guildId):
+        async with self._conn().execute(
+            'SELECT release_channel FROM guild_github_release_channels WHERE guild_id = ?',
+            (guildId,),
+        ) as cursor:
+            rows = await cursor.fetchall()
+        if not rows:
+            return {'stable'}
+        return {row['release_channel'] for row in rows}
 
     async def resolveTargetChannel(self, link, eventType):
         async with self._conn().execute(

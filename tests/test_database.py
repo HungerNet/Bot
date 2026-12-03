@@ -74,3 +74,19 @@ def testGithubCategoriesDefaultEnabledAndCanBeToggledPerGuild(tmp_path):
         await database.close()
 
     asyncio.run(verify())
+
+
+def testReleaseChannelsDefaultToStableAndAreStoredPerGuild(tmp_path):
+    async def verify():
+        database = Database(tmp_path / 'release-channels.sqlite3')
+        await database.connect()
+
+        assert await database.getGuildReleaseChannels(10) == {'stable'}
+        assert await database.getGuildReleaseChannels(20) == {'stable'}
+
+        await database.setGuildReleaseChannels(10, {'alpha', 'stable'})
+        assert await database.getGuildReleaseChannels(10) == {'alpha', 'stable'}
+        assert await database.getGuildReleaseChannels(20) == {'stable'}
+        await database.close()
+
+    asyncio.run(verify())

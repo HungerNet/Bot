@@ -4,7 +4,7 @@ import hmac
 from types import SimpleNamespace
 
 from hungernetbot.github.dispatcher import GitHubDispatcher
-from hungernetbot.github.events import buildEventEmbed
+from hungernetbot.github.events import buildEventEmbed, getReleaseChannel
 from hungernetbot.github.security import verifySignature
 
 
@@ -39,6 +39,25 @@ def testBuildsIssueEmbed():
     assert embed.title.endswith('#7 A useful issue')
     assert embed.description == 'Description'
     assert embed.footer.text == 'owner/demo'
+
+
+def testPushEmbedUsesFooterShaWithoutTitleLink():
+    category, embed = buildEventEmbed(
+        'push',
+        {
+            'after': 'abcdef1234567890',
+            'ref': 'refs/heads/master',
+            'commits': [{'id': 'abcdef1234567890', 'message': 'Update config', 'url': 'https://github.com/owner/demo/commit/abcdef1234567890'}],
+            'repository': {'name': 'demo', 'full_name': 'owner/demo'},
+            'sender': {'login': 'contributor'},
+        },
+        None,
+    )
+
+    assert category == 'pushes'
+    assert embed.url is None
+    assert embed.footer.text == 'owner/demo | `abcdef1`'
+    assert '`abcdef1`' not in embed.description
 
 
 def testFailedWorkflowMentionsOnlyTheOwner():
@@ -104,5 +123,43 @@ def testDispatcherSkipsCategoryDisabledForGuild():
 
         assert delivered == 0
         assert database.settings_requested is False
+
+    asyncio.run(verify())
+
+
+def testReleaseChannelSelectionIsAppliedPerGuild():
+    class FakeDatabase:
+        async def findRepoLinks(self, owner, name):
+            return [SimpleNamespace(guild_id=10), SimpleNamespace(guild_id=20)]
+
+        async def isGuildCategoryEnabled(self, guild_id, category):
+            return True
+
+        async def getGuildReleaseChannels(self, guild_id):
+            return {'alpha'} if guild_id == 10 else {'stable'}
+
+        async def getGuildSettings(self, guild_id):
+            return SimpleNamespace(owner_user_id=None)
+
+    async def verify():
+        payload = {
+            'action': 'published',
+            'repository': {'name': 'demo', 'owner': {'login': 'owner'}},
+            'release': {'tag_name': 'v1.2.0-alpha.1'},
+        }
+        assert getReleaseChannel(payload) == 'alpha'
+
+        delivered_guilds = []
+        dispatcher = GitHubDispatcher(None, FakeDatabase())
+
+        async def record_delivery(link, *args):
+            delivered_guilds.append(link.guild_id)
+            return True
+
+        dispatcher._send_to_link = record_delivery
+        delivered = await dispatcher.handle('release', payload)
+
+        assert delivered == 1
+        assert delivered_guilds == [10]
 
     asyncio.run(verify())

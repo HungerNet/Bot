@@ -2,7 +2,7 @@ import logging
 
 import discord
 
-from .events import buildEventEmbed
+from .events import buildEventEmbed, getReleaseChannel
 
 
 logger = logging.getLogger(__name__)
@@ -38,6 +38,10 @@ class GitHubDispatcher:
             try:
                 if not await self.database.isGuildCategoryEnabled(link.guild_id, category):
                     continue
+                if event == 'release':
+                    release_channel = getReleaseChannel(payload)
+                    if release_channel not in await self.database.getGuildReleaseChannels(link.guild_id):
+                        continue
                 guild_settings = await self.database.getGuildSettings(link.guild_id)
                 _, guild_embed = buildEventEmbed(event, payload, guild_settings.owner_user_id)
                 if guild_embed is None:

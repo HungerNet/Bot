@@ -1,7 +1,7 @@
 import discord
 from discord import app_commands
 
-from ..database import EVENT_CATEGORIES
+from ..database import EVENT_CATEGORIES, RELEASE_CHANNELS
 from ..embeds import brandedEmbed, truncate
 from ..github.repo import parseRepository
 
@@ -14,6 +14,41 @@ async def _require_manage_server(interaction):
         )
         return False
     return True
+
+
+class ReleaseChannelSelect(discord.ui.Select):
+    def __init__(self, database, guild_id, selected_channels):
+        self.database = database
+        self.guild_id = guild_id
+        options = [
+            discord.SelectOption(
+                label=channel.title(),
+                value=channel,
+                default=channel in selected_channels,
+            )
+            for channel in RELEASE_CHANNELS
+        ]
+        super().__init__(
+            placeholder='Select release channels',
+            min_values=1,
+            max_values=len(RELEASE_CHANNELS),
+            options=options,
+        )
+
+    async def callback(self, interaction: discord.Interaction):
+        selected_channels = set(self.values)
+        await self.database.setGuildReleaseChannels(self.guild_id, selected_channels)
+        label = ', '.join(channel.title() for channel in RELEASE_CHANNELS if channel in selected_channels)
+        await interaction.response.edit_message(
+            embed=brandedEmbed(':schedule_check: Release channels updated', {'Channels': label}),
+            view=None,
+        )
+
+
+class ReleaseChannelView(discord.ui.View):
+    def __init__(self, database, guild_id, selected_channels):
+        super().__init__(timeout=300)
+        self.add_item(ReleaseChannelSelect(database, guild_id, selected_channels))
 
 
 def registerGithubCommands(bot):
@@ -93,15 +128,24 @@ def registerGithubCommands(bot):
             return
         await bot.database.setGuildCategoryEnabled(interaction.guild_id, category.value, enabled)
         status = 'enabled' if enabled else 'disabled'
+        embed = brandedEmbed(
+            ':schedule_check: GitHub category updated',
+            {
+                'Category': category.value,
+                'Status': status,
+                'Scope': 'All linked repositories in this server',
+            },
+        )
+        if category.value == 'releases' and enabled:
+            selected_channels = await bot.database.getGuildReleaseChannels(interaction.guild_id)
+            await interaction.response.send_message(
+                embed=embed,
+                view=ReleaseChannelView(bot.database, interaction.guild_id, selected_channels),
+                ephemeral=True,
+            )
+            return
         await interaction.response.send_message(
-            embed=brandedEmbed(
-                ':schedule_check: GitHub category updated',
-                {
-                    'Category': category.value,
-                    'Status': status,
-                    'Scope': 'All linked repositories in this server',
-                },
-            ),
+            embed=embed,
             ephemeral=True,
         )
 

@@ -35,7 +35,7 @@ def _build_issue(payload):
     else:
         label, color = res(':failure: Issue closed'), 0x6E7781
     body = issue.get('body') if action == 'opened' else None
-    embed = _base_embed(payload, f'{label} · #{number} {title}', issue.get('html_url'), color, body)
+    embed = _base_embed(payload, f'{label} · #{number} {title}', None, color, body)
     _add_labels(embed, issue.get('labels'))
     return embed, False
 
@@ -68,7 +68,7 @@ def _build_pull_request(payload):
         label, color = res(':failure: Pull request closed'), 0xCF222E
 
     body = pull.get('body') if action == 'opened' else None
-    embed = _base_embed(payload, f'{label} · #{number} {title}', pull.get('html_url'), color, body)
+    embed = _base_embed(payload, f'{label} · #{number} {title}', None, color, body)
     head = (pull.get('head') or {}).get('ref')
     base = (pull.get('base') or {}).get('ref')
     if head and base:
@@ -102,8 +102,7 @@ def _build_review(payload):
         return None, False
     title = pull.get('title') or '(no title)'
     number = pull.get('number', '?')
-    url = review.get('html_url') or pull.get('html_url')
-    embed = _base_embed(payload, f'{label} on #{number} {title}', url, color, review.get('body'))
+    embed = _base_embed(payload, f'{label} on #{number} {title}', None, color, review.get('body'))
     return embed, False
 
 
@@ -139,11 +138,9 @@ def _build_push(payload):
 
     lines = []
     for commit in commits[:10]:
-        sha = (commit.get('id') or '')[:7]
         message = (commit.get('message') or '').splitlines()
         message = message[0] if message else '(no message)'
-        url = commit.get('url')
-        lines.append(f'{_truncate(message, 90)} · [`{sha}`]({url})')
+        lines.append(_truncate(message, 90))
     if len(commits) > 10:
         lines.append(f'And {len(commits) - 10} more commit(s)')
     embed = _base_embed(payload, label, None, color, '\n'.join(lines) or None)
@@ -155,11 +152,17 @@ def _build_release(payload):
         return None, False
     release = payload.get('release') or {}
     tag = release.get('tag_name') or '?'
-    if any(value in tag.lower() for value in ('-dev', '-alpha', '-beta')):
-        return None, False
     repo_name = (payload.get('repository') or {}).get('name') or 'repository'
     label = res(f':release: {repo_name} `{tag}` published')
-    return _base_embed(payload, label, release.get('html_url'), 0x8250DF, release.get('body')), False
+    return _base_embed(payload, label, None, 0x8250DF, release.get('body')), False
+
+
+def getReleaseChannel(payload):
+    tag = ((payload.get('release') or {}).get('tag_name') or '').lower()
+    for channel in ('dev', 'alpha', 'beta'):
+        if f'-{channel}' in tag:
+            return channel
+    return 'stable'
 
 
 def _build_workflow(payload):
@@ -185,7 +188,7 @@ def _build_workflow(payload):
     embed = _base_embed(
         payload,
         f'{icon} {name} {conclusion} on `{branch}`',
-        workflow.get('html_url'),
+        None,
         color,
         None,
     )
@@ -222,8 +225,24 @@ def _base_embed(payload, title, url, color, description):
         description=_truncate(description, 4000) if description else None,
     )
     embed.set_author(name=f'{name} · {repo_name}', url=sender.get('html_url'), icon_url=sender.get('avatar_url'))
-    embed.set_footer(text=repo.get('full_name') or repo_name)
+    footer = repo.get('full_name') or repo_name
+    sha = _get_sha(payload)
+    if sha:
+        footer = f'{footer} | `{sha[:7]}`'
+    embed.set_footer(text=footer)
     return embed
+
+
+def _get_sha(payload):
+    head_commit = payload.get('head_commit') or {}
+    candidates = (
+        payload.get('after'),
+        head_commit.get('id'),
+        (payload.get('pull_request') or {}).get('head', {}).get('sha'),
+        (payload.get('review') or {}).get('commit_id'),
+        (payload.get('workflow_run') or {}).get('head_sha'),
+    )
+    return next((value for value in candidates if isinstance(value, str) and value), None)
 
 
 def _add_labels(embed, labels):

@@ -1,6 +1,6 @@
 run: true
 version: '1.0-alpha.3'
-description: |-
+description: |
   Dev 1:
   - Initial release
   Dev 2:
@@ -36,3 +36,6 @@ description: |-
   - Updated push event embed style
   Alpha 3:
   - Added `/github category` command
+  Alpha 4:
+  - Updated embed titles
+  - Added `/github category category:Releases enabled:True` ephemeral release channel picker
