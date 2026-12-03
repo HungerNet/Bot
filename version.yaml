@@ -48,3 +48,5 @@ description: |
   - Added emoji and custom emoji support to posts
   Alpha 8:
   - Fixed emoji parsing
+  Alpha 9:
+  - Switched `/github category` to use an ephemeral selector instead of command arguments
