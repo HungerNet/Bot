@@ -1,5 +1,5 @@
 run: true
-version: '1.0-alpha.4'
+version: '1.0-alpha.5'
 description: |
   Dev 1:
   - Initial release
@@ -41,4 +41,3 @@ description: |
   - Added `/github category category:Releases enabled:True` ephemeral release channel picker
   Alpha 5:
   - Embed style updates
-
