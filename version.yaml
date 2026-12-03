@@ -1,5 +1,5 @@
 run: true
-version: '1.0-alpha.14'
+version: '1.0-alpha.15'
 description: |
   - Fixed emoji double-rendering
   - Added `/oxide channel` command to set the channel for Oxide notifications
