@@ -1,4 +1,4 @@
 run: true
-version: '1.0-alpha.11'
-description: |
+version: '1.0-alpha.12'
+description: |-
   Fixed global command registration
