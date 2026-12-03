@@ -112,15 +112,35 @@ def _build_push(payload):
     ref = payload.get('ref') or ''
     if ref.startswith('refs/tags/'):
         return None, False
+
     branch = ref.rsplit('/', 1)[-1] if ref else '?'
     if any(tag in branch.lower() for tag in ('-dev', '-alpha', '-beta')):
         return None, False
+
     commits = payload.get('commits') or []
     created = bool(payload.get('created'))
     deleted = bool(payload.get('deleted'))
     forced = bool(payload.get('forced'))
+
+    # Ignore automated version bump commits from GitHub Actions
+    sender = payload.get('sender') or {}
+    sender_login = (sender.get('login') or '').lower()
+
+    if (
+        sender_login == 'github-actions[bot]'
+        and commits
+        and all(
+            (commit.get('message') or '').splitlines()[0].lower().startswith(
+                'chore: bump version to '
+            )
+            for commit in commits
+        )
+    ):
+        return None, False
+
     if not commits and not (created or deleted):
         return None, False
+
     if deleted:
         label, color = f'Branch `{branch}` deleted', 0xCF222E
     elif created:
@@ -131,6 +151,7 @@ def _build_push(payload):
         count = len(commits)
         suffix = 's' if count != 1 else ''
         label, color = f'{count} commit{suffix} pushed to `{branch}`', 0x0969DA
+
     if deleted:
         label = res(f':failure: {label}')
     elif forced:
@@ -146,9 +167,15 @@ def _build_push(payload):
         sha = full_sha[:7]
         url = commit.get('url')
         sha_text = f'[`{sha}`]({url})' if sha and url else f'`{sha}`' if sha else None
-        lines.append(f'{_truncate(message, 90)} · {sha_text}' if sha_text else _truncate(message, 90))
+        lines.append(
+            f'{_truncate(message, 90)} · {sha_text}'
+            if sha_text
+            else _truncate(message, 90)
+        )
+
     if len(commits) > 10:
         lines.append(f'And {len(commits) - 10} more commit(s)')
+
     embed = _base_embed(payload, label, None, color, '\n'.join(lines) or None)
     return embed, False
 
