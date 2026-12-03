@@ -49,8 +49,8 @@ For Calagopus, allocate one `SERVER_PORT`. Both webhook routes share it: `/githu
 
 ## Commands
 
-- `/settings show`, `/settings staff-role`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. They require Manage Server permission.
-- Settings are independent per Discord server. Without a notification channel, the bot skips channel notifications. Unset staff-role and alert-owner values display as `STAFF` and `OWNER`; the owner is only mentioned in critical alerts and does not bypass staff authorization.
+- `/settings show`, `/settings staff-role`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. `/oxide channel` sets the destination for Oxide notifications. These commands require Manage Server permission.
+- Settings are independent per Discord server. Without a notification channel, the bot skips its ready notification; without an Oxide channel, it skips Oxide notifications. Unset staff-role and alert-owner values display as `STAFF` and `OWNER`; the owner is only mentioned in critical alerts and does not bypass staff authorization.
 - Each configured YAML server name becomes a top-level command group, such as `/smp status`, `/smp players`, and `/smp power`.
 - `/smp admin run` and `/smp admin statistics` require the configured staff role.
 - `/github link`, `/github unlink`, `/github list`, and `/github route` manage repository destinations. These require Manage Server permission.

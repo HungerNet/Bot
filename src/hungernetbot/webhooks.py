@@ -2,7 +2,6 @@ import logging
 
 import discord
 from hungercore.webhook import WebhookServer
-from mapres import res
 
 from .embeds import brandedEmbed, truncate
 
@@ -25,14 +24,16 @@ def createBridgeWebhook(bot):
     async def sendNotification(title, fields, alert_owner=False):
         guild_settings = await bot.database.listGuildSettings()
         for configured in guild_settings:
-            channel = bot.get_channel(configured.notification_channel_id)
+            if configured.oxide_channel_id is None:
+                continue
+            channel = bot.get_channel(configured.oxide_channel_id)
             if channel is None:
                 try:
-                    channel = await bot.fetch_channel(configured.notification_channel_id)
+                    channel = await bot.fetch_channel(configured.oxide_channel_id)
                 except (discord.NotFound, discord.Forbidden):
                     logger.warning(
-                        'Cannot access notification channel %s for guild %s.',
-                        configured.notification_channel_id,
+                        'Cannot access Oxide notification channel %s for guild %s.',
+                        configured.oxide_channel_id,
                         configured.guild_id,
                     )
                     continue
@@ -55,45 +56,45 @@ def createBridgeWebhook(bot):
                 )
             except (discord.Forbidden, discord.HTTPException):
                 logger.exception(
-                    'Could not send HungerBridge event notification to channel %s.',
-                    configured.notification_channel_id,
+                    'Could not send Oxide notification to channel %s.',
+                    configured.oxide_channel_id,
                 )
 
     async def restartActionSent(data):
         await sendNotification(
-            res(':bolt_blue: Restart action sent'),
+            ':bolt_blue: Restart action sent',
             {'Server': data.get('server', 'Unknown server'), 'Details': 'A restart command was issued.'},
         )
 
     async def serverBackOnline(data):
         await sendNotification(
-            res(':status_online: Server back online'),
+            ':status_online: Server back online',
             {'Server': data.get('server', 'Unknown server'), 'Status': 'The server is back online.'},
         )
 
     async def serverFailedRestart(data):
         await sendNotification(
-            res(':status_warning: Server restart failed'),
+            ':status_warning: Server restart failed',
             {'Server': data.get('server', 'Unknown server'), 'Status': 'The server failed to restart.'},
             alert_owner=True,
         )
 
     async def restartScheduled(data):
         await sendNotification(
-            res(':clock_white: Restart scheduled'),
+            ':clock_white: Restart scheduled',
             {'Server': data.get('server', 'Unknown server'), 'Scheduled time': data.get('time', 'Unknown time')},
         )
 
     async def validationFailed(data):
         await sendNotification(
-            res(':shield_alert: Validation failed'),
+            ':shield_alert: Validation failed',
             {'Server': data.get('server', 'Unknown server'), 'Status': 'Panel or server is unreachable.'},
             alert_owner=True,
         )
 
     async def unexpectedError(data):
         await sendNotification(
-            res(':circle_alert: Unexpected error'),
+            ':circle_alert: Unexpected error',
             {
                 'Server': data.get('server', 'Unknown server'),
                 'Error': truncate(data.get('error', 'No traceback provided'), 1800),
@@ -103,13 +104,13 @@ def createBridgeWebhook(bot):
 
     async def samplingFailed(data):
         await sendNotification(
-            res(':stats_blue: Sampling error'),
+            ':stats_blue: Sampling error',
             {'Server': data.get('server', 'Unknown server'), 'Error': 'The API returned invalid values.'},
         )
 
     async def unknownEvent(data):
         await sendNotification(
-            res(':circle_question_red: Unknown event'),
+            ':circle_question_red: Unknown event',
             {'Event': data.get('event', 'unknown'), 'Details': 'This event type is unrecognized.'},
             alert_owner=True,
         )

@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS guild_settings (
     guild_id INTEGER PRIMARY KEY,
     staff_role_id INTEGER,
     notification_channel_id INTEGER,
+    oxide_channel_id INTEGER,
     owner_user_id INTEGER
 );
 
@@ -71,6 +72,7 @@ class GuildSettings:
     guild_id: int
     staff_role_id: int = None
     notification_channel_id: int = None
+    oxide_channel_id: int = None
     owner_user_id: int = None
 
 
@@ -84,6 +86,16 @@ class Database:
         self.connection = await aiosqlite.connect(self.path)
         self.connection.row_factory = aiosqlite.Row
         await self.connection.executescript(_SCHEMA)
+        async with self.connection.execute('PRAGMA table_info(guild_settings)') as cursor:
+            columns = {row['name'] for row in await cursor.fetchall()}
+        if 'oxide_channel_id' not in columns:
+            await self.connection.execute(
+                'ALTER TABLE guild_settings ADD COLUMN oxide_channel_id INTEGER'
+            )
+            await self.connection.execute(
+                'UPDATE guild_settings SET oxide_channel_id = notification_channel_id '
+                'WHERE notification_channel_id IS NOT NULL'
+            )
         await self.connection.commit()
 
     async def close(self):
@@ -151,7 +163,7 @@ class Database:
 
     async def getGuildSettings(self, guildId):
         async with self._conn().execute(
-            'SELECT guild_id, staff_role_id, notification_channel_id, owner_user_id '
+            'SELECT guild_id, staff_role_id, notification_channel_id, oxide_channel_id, owner_user_id '
             'FROM guild_settings WHERE guild_id = ?',
             (guildId,),
         ) as cursor:
@@ -160,8 +172,9 @@ class Database:
 
     async def listGuildSettings(self):
         async with self._conn().execute(
-            'SELECT guild_id, staff_role_id, notification_channel_id, owner_user_id '
-            'FROM guild_settings WHERE notification_channel_id IS NOT NULL'
+            'SELECT guild_id, staff_role_id, notification_channel_id, oxide_channel_id, owner_user_id '
+            'FROM guild_settings '
+            'WHERE notification_channel_id IS NOT NULL OR oxide_channel_id IS NOT NULL'
         ) as cursor:
             rows = await cursor.fetchall()
         return [GuildSettings(**dict(row)) for row in rows]
@@ -170,6 +183,7 @@ class Database:
         columns = {
             'staff_role_id': 'staff_role_id',
             'notification_channel_id': 'notification_channel_id',
+            'oxide_channel_id': 'oxide_channel_id',
             'owner_user_id': 'owner_user_id',
         }
         column = columns.get(setting)

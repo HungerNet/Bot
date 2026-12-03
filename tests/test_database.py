@@ -1,5 +1,7 @@
 import asyncio
 
+import aiosqlite
+
 from hungernetbot.database import Database
 
 
@@ -37,21 +39,50 @@ def testGuildSettingsAreIsolatedAndOptional(tmp_path):
         second = await database.getGuildSettings(20)
         assert first.staff_role_id is None
         assert first.notification_channel_id is None
+        assert first.oxide_channel_id is None
         assert first.owner_user_id is None
         assert second.staff_role_id is None
 
         await database.setGuildSetting(10, 'staff_role_id', 100)
         await database.setGuildSetting(10, 'notification_channel_id', 200)
+        await database.setGuildSetting(10, 'oxide_channel_id', 201)
         await database.setGuildSetting(10, 'owner_user_id', 300)
         configured = await database.getGuildSettings(10)
         assert configured.staff_role_id == 100
         assert configured.notification_channel_id == 200
+        assert configured.oxide_channel_id == 201
         assert configured.owner_user_id == 300
         assert (await database.getGuildSettings(20)).staff_role_id is None
         assert [settings.guild_id for settings in await database.listGuildSettings()] == [10]
 
         await database.setGuildSetting(10, 'notification_channel_id', None)
+        await database.setGuildSetting(10, 'oxide_channel_id', None)
         assert await database.listGuildSettings() == []
+        await database.close()
+
+    asyncio.run(verify())
+
+
+def testExistingNotificationChannelMigratesToOxideChannel(tmp_path):
+    async def verify():
+        path = tmp_path / 'legacy.sqlite3'
+        connection = await aiosqlite.connect(path)
+        await connection.execute(
+            'CREATE TABLE guild_settings ('
+            'guild_id INTEGER PRIMARY KEY, staff_role_id INTEGER, '
+            'notification_channel_id INTEGER, owner_user_id INTEGER)'
+        )
+        await connection.execute(
+            'INSERT INTO guild_settings VALUES (10, NULL, 200, NULL)'
+        )
+        await connection.commit()
+        await connection.close()
+
+        database = Database(path)
+        await database.connect()
+        settings = await database.getGuildSettings(10)
+        assert settings.notification_channel_id == 200
+        assert settings.oxide_channel_id == 200
         await database.close()
 
     asyncio.run(verify())
