@@ -68,7 +68,8 @@ def _build_pull_request(payload):
         label, color = res(':failure: Pull request closed'), 0xCF222E
 
     body = pull.get('body') if action == 'opened' else None
-    embed = _base_embed(payload, f'{label} · #{number} {title}', None, color, body)
+    sha = (pull.get('head') or {}).get('sha')
+    embed = _base_embed(payload, f'{label} · #{number} {title}', None, color, _appendSha(body, sha))
     head = (pull.get('head') or {}).get('ref')
     base = (pull.get('base') or {}).get('ref')
     if head and base:
@@ -102,7 +103,8 @@ def _build_review(payload):
         return None, False
     title = pull.get('title') or '(no title)'
     number = pull.get('number', '?')
-    embed = _base_embed(payload, f'{label} on #{number} {title}', None, color, review.get('body'))
+    sha = review.get('commit_id')
+    embed = _base_embed(payload, f'{label} on #{number} {title}', None, color, _appendSha(review.get('body'), sha))
     return embed, False
 
 
@@ -140,7 +142,8 @@ def _build_push(payload):
     for commit in commits[:10]:
         message = (commit.get('message') or '').splitlines()
         message = message[0] if message else '(no message)'
-        lines.append(_truncate(message, 90))
+        sha = (commit.get('id') or '')[:7]
+        lines.append(f'{_truncate(message, 90)} · `{sha}`' if sha else _truncate(message, 90))
     if len(commits) > 10:
         lines.append(f'And {len(commits) - 10} more commit(s)')
     embed = _base_embed(payload, label, None, color, '\n'.join(lines) or None)
@@ -196,6 +199,9 @@ def _build_workflow(payload):
     message = (head_commit.get('message') or '').splitlines()
     if message:
         embed.add_field(name='Commit', value=_truncate(message[0], 1024), inline=False)
+    sha = workflow.get('head_sha')
+    if sha:
+        embed.description = _appendSha(embed.description, sha)
     event_name = workflow.get('event')
     if event_name:
         embed.add_field(name='Trigger', value=f'`{event_name}`', inline=True)
@@ -225,24 +231,17 @@ def _base_embed(payload, title, url, color, description):
         description=_truncate(description, 4000) if description else None,
     )
     embed.set_author(name=f'{name} · {repo_name}', url=sender.get('html_url'), icon_url=sender.get('avatar_url'))
-    footer = repo.get('full_name') or repo_name
-    sha = _get_sha(payload)
-    if sha:
-        footer = f'{footer} | `{sha[:7]}`'
-    embed.set_footer(text=footer)
+    embed.set_footer(text=repo.get('full_name') or repo_name)
     return embed
 
 
-def _get_sha(payload):
-    head_commit = payload.get('head_commit') or {}
-    candidates = (
-        payload.get('after'),
-        head_commit.get('id'),
-        (payload.get('pull_request') or {}).get('head', {}).get('sha'),
-        (payload.get('review') or {}).get('commit_id'),
-        (payload.get('workflow_run') or {}).get('head_sha'),
-    )
-    return next((value for value in candidates if isinstance(value, str) and value), None)
+def _appendSha(description, sha):
+    if not isinstance(sha, str) or not sha:
+        return description
+    line = f'Commit: `{sha[:7]}`'
+    if not description:
+        return line
+    return f'{description}\n\n{line}'
 
 
 def _add_labels(embed, labels):

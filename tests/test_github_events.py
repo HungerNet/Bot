@@ -41,7 +41,7 @@ def testBuildsIssueEmbed():
     assert embed.footer.text == 'owner/demo'
 
 
-def testPushEmbedUsesFooterShaWithoutTitleLink():
+def testPushEmbedUsesCommitShaInDescriptionWithoutTitleLink():
     category, embed = buildEventEmbed(
         'push',
         {
@@ -56,8 +56,8 @@ def testPushEmbedUsesFooterShaWithoutTitleLink():
 
     assert category == 'pushes'
     assert embed.url is None
-    assert embed.footer.text == 'owner/demo | `abcdef1`'
-    assert '`abcdef1`' not in embed.description
+    assert embed.footer.text == 'owner/demo'
+    assert '`abcdef1`' in embed.description
 
 
 def testFailedWorkflowMentionsOnlyTheOwner():
