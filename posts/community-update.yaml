@@ -17,7 +17,3 @@ poll:
 buttons:
   - label: 'Read more'
     url: 'https://example.com/updates'
-allowed_mentions:
-  everyone: false
-  users: true
-  roles: true

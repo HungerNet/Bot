@@ -63,7 +63,7 @@ The shared webhook server handles GitHub at `/github/webhook` and HungerBridge a
 
 The configured posts directory is created on startup. `/post update` resolves `update.md` or `update.yaml`; specify an extension when both exist. Every invocation posts again. The bot does not keep a posting history or suppress duplicates.
 
-Use `.md` for regular Discord Markdown message content. Use `.yaml` for structured messages with content, embeds, polls, attachments, mention rules, supported message flags, and URL buttons. YAML is declarative; it cannot run code or define custom button callbacks. User mentions must use Discord mention syntax or IDs, not bare usernames.
+Use `.md` for regular Discord Markdown message content. Use `.yaml` for structured messages with content, embeds, polls, attachments, supported message flags, and URL buttons. YAML is declarative; it cannot run code or define custom button callbacks. User mentions must use Discord mention syntax or IDs, not bare usernames.
 
 ```yaml
 content: 'A new community update is available.'
@@ -78,10 +78,6 @@ embeds:
 buttons:
   - label: 'Read more'
     url: 'https://example.com/updates'
-allowed_mentions:
-  everyone: false
-  users: true
-  roles: true
 ```
 
 Attachments are relative to the posts directory. Embed colors accept an integer or hex string. Polls accept a question, 2–10 answers, a duration from 1–32 hours, and an optional `multiple` boolean. `tts`, `silent`, and `suppress_embeds` control supported Discord message flags.

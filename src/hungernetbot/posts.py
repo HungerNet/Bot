@@ -10,7 +10,6 @@ _ALLOWED_POST_KEYS = {
     'embeds',
     'poll',
     'attachments',
-    'allowed_mentions',
     'suppress_embeds',
     'silent',
     'tts',
@@ -24,7 +23,6 @@ class PostDefinition:
     embeds: list[discord.Embed]
     poll: object
     attachments: list
-    allowed_mentions: discord.AllowedMentions
     suppress_embeds: bool
     silent: bool
     tts: bool
@@ -66,7 +64,6 @@ def loadPost(name, directory):
             embeds=[],
             poll=None,
             attachments=[],
-            allowed_mentions=discord.AllowedMentions.all(),
             suppress_embeds=False,
             silent=False,
             tts=False,
@@ -96,7 +93,6 @@ def loadPost(name, directory):
     embeds = [_build_embed(value) for value in embed_values]
     poll = _build_poll(definition.get('poll'))
     attachments = _build_attachments(definition.get('attachments', []), path.parent)
-    allowed_mentions = _build_allowed_mentions(definition.get('allowed_mentions'))
     view = _build_view(definition.get('buttons', []))
 
     return PostDefinition(
@@ -104,7 +100,6 @@ def loadPost(name, directory):
         embeds=embeds,
         poll=poll,
         attachments=attachments,
-        allowed_mentions=allowed_mentions,
         suppress_embeds=_boolean(definition, 'suppress_embeds', False),
         silent=_boolean(definition, 'silent', False),
         tts=_boolean(definition, 'tts', False),
@@ -176,39 +171,6 @@ def _build_attachments(values, directory):
             raise ValueError(f'Attachment file does not exist: {value!r}.')
         files.append(discord.File(path))
     return files
-
-
-def _build_allowed_mentions(value):
-    if value is None:
-        return discord.AllowedMentions.all()
-    if not isinstance(value, dict):
-        raise ValueError('allowed_mentions must be a mapping.')
-
-    valid_keys = {'everyone', 'users', 'roles', 'replied_user'}
-    unknown = set(value) - valid_keys
-    if unknown:
-        keys = ', '.join(sorted(unknown))
-        raise ValueError(f'Unsupported allowed_mentions key(s): {keys}')
-
-    everyone = value.get('everyone', True)
-    users = value.get('users', True)
-    roles = value.get('roles', True)
-    replied_user = value.get('replied_user', True)
-    if not isinstance(everyone, bool) or not isinstance(replied_user, bool):
-        raise ValueError('everyone and replied_user mention settings must be booleans.')
-    if isinstance(users, list):
-        users = [discord.Object(id=int(user_id)) for user_id in users]
-    if isinstance(roles, list):
-        roles = [discord.Object(id=int(role_id)) for role_id in roles]
-    if not isinstance(users, (bool, list)) or not isinstance(roles, (bool, list)):
-        raise ValueError('users and roles must be booleans or lists of Discord IDs.')
-
-    return discord.AllowedMentions(
-        everyone=everyone,
-        users=users,
-        roles=roles,
-        replied_user=replied_user,
-    )
 
 
 def _build_view(buttons):

@@ -34,7 +34,7 @@ def registerPostCommand(bot):
             )
             return
 
-        kwargs = {'allowed_mentions': definition.allowed_mentions}
+        kwargs = {}
         if definition.content:
             kwargs['content'] = definition.content
         if definition.embeds:

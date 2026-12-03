@@ -41,3 +41,5 @@ description: |
   - Added `/github category category:Releases enabled:True` ephemeral release channel picker
   Alpha 5:
   - Embed style updates
+  ALpha 6:
+  - Removed 1allowed_mentions` support and logic from `/post`

@@ -11,7 +11,6 @@ def testLoadsMarkdownAsMessageContent(tmp_path):
 
     assert post.content == '**Hello** <@123>'
     assert post.embeds == []
-    assert post.allowed_mentions.everyone is True
     assert post.view is None
 
 
@@ -34,9 +33,6 @@ poll:
     - Maps
     - Schedules
   multiple: true
-allowed_mentions:
-  everyone: true
-  users: [123]
 buttons:
   - label: View release
     url: https://example.com/release
@@ -53,8 +49,6 @@ silent: true
     assert post.embeds[0].colour.value == 0xC82828
     assert len(post.poll.answers) == 2
     assert post.poll.multiple is True
-    assert post.allowed_mentions.everyone is True
-    assert post.allowed_mentions.users == [discord.Object(id=123)]
     assert post.view.children[0].url == 'https://example.com/release'
     assert post.silent is True
 
