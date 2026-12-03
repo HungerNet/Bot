@@ -60,6 +60,38 @@ def createBridgeWebhook(bot):
                     configured.oxide_channel_id,
                 )
 
+    async def oxideStarted(data):
+        guild_settings = await bot.database.listGuildSettings()
+        for configured in guild_settings:
+            if configured.notification_channel_id is None:
+                continue
+            channel = bot.get_channel(configured.notification_channel_id)
+            if channel is None:
+                try:
+                    channel = await bot.fetch_channel(configured.notification_channel_id)
+                except (discord.NotFound, discord.Forbidden):
+                    logger.warning(
+                        'Cannot access notification channel %s for guild %s.',
+                        configured.notification_channel_id,
+                        configured.guild_id,
+                    )
+                    continue
+            if not isinstance(channel, discord.abc.Messageable):
+                continue
+
+            try:
+                await channel.send(
+                    embed=brandedEmbed(
+                        ':check: Oxide successfully started and connected to the server!',
+                        {'Server': data.get('server', 'Unknown server')},
+                    )
+                )
+            except (discord.Forbidden, discord.HTTPException):
+                logger.exception(
+                    'Could not send Oxide startup notification to channel %s.',
+                    configured.notification_channel_id,
+                )
+
     async def restartActionSent(data):
         await sendNotification(
             ':bolt_blue: Restart action sent',
@@ -117,6 +149,7 @@ def createBridgeWebhook(bot):
 
     server.addEndpoint('/webhook', endpointHandler)
     server.addHandler('restartActionSent', restartActionSent)
+    server.addHandler('oxide_started', oxideStarted)
     server.addHandler('serverBackOnline', serverBackOnline)
     server.addHandler('serverFailedRestart', serverFailedRestart)
     server.addHandler('restartScheduled', restartScheduled)

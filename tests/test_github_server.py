@@ -115,3 +115,43 @@ def testOxideNotificationUsesItsOwnChannelAndResolvesTitleOnce():
 
     assert len(channel.messages) == 1
     assert channel.messages[0]['embed'].title == f'{EmojiMap.bolt_blue} Restart action sent'
+
+
+def testOxideStartupNotificationUsesNotificationChannel():
+    class CaptureChannel(discord.abc.Messageable):
+        def __init__(self):
+            self.messages = []
+
+        def _get_channel(self):
+            return self
+
+        async def send(self, **kwargs):
+            self.messages.append(kwargs)
+
+    notification_channel = CaptureChannel()
+    oxide_channel = CaptureChannel()
+    configured = SimpleNamespace(
+        guild_id=10,
+        notification_channel_id=1,
+        oxide_channel_id=2,
+        owner_user_id=None,
+    )
+
+    class Database:
+        async def listGuildSettings(self):
+            return [configured]
+
+    bot = SimpleNamespace(
+        settings=SimpleNamespace(webhook_port=30004, webhook_host='127.0.0.1', bridge_webhook_token='secret'),
+        database=Database(),
+        get_channel=lambda channel_id: {1: notification_channel, 2: oxide_channel}.get(channel_id),
+    )
+    server = createBridgeWebhook(bot)
+
+    asyncio.run(server._eventHandlers['oxide_started']({'server': 'Test'}))
+
+    assert len(notification_channel.messages) == 1
+    assert notification_channel.messages[0]['embed'].title == (
+        f'{EmojiMap.check} Oxide successfully started and connected to the server!'
+    )
+    assert oxide_channel.messages == []

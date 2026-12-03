@@ -29,7 +29,7 @@ def createGithubRouter(settings, dispatcher):
         x_github_delivery: str = Header(default=None),
     ):
         raw = await request.body()
-        if not verifySignature(settings.githubWebhook_secret, raw, x_hub_signature_256):
+        if not verifySignature(settings.github_webhook_secret, raw, x_hub_signature_256):
             logger.warning('Rejected GitHub delivery %s: signature check failed.', x_github_delivery)
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, 'Invalid webhook signature.')
         if not x_github_event:

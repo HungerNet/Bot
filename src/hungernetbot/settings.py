@@ -11,7 +11,7 @@ class SettingsManager:
             'panel_url',
             'panel_api_key',
             'bridge_webhook_token',
-            'githubWebhook_secret',
+            'github_webhook_secret',
             'webhook_host',
             'webhook_port',
             'database_path',
