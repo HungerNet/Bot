@@ -12,6 +12,7 @@ def testLoadsMarkdownAsMessageContent(tmp_path):
     assert post.content == '**Hello** <@123>'
     assert post.embeds == []
     assert post.view is None
+    assert post.allowed_mentions is None
 
 
 def testResolvesBotEmojisInMarkdownAndYaml(tmp_path):
@@ -75,6 +76,11 @@ buttons:
   - label: View release
     url: https://example.com/release
 silent: true
+allowed_mentions:
+  everyone: false
+  users: false
+  roles: false
+  replied_user: false
 ''',
         encoding='utf-8',
     )
@@ -89,6 +95,41 @@ silent: true
     assert post.poll.multiple is True
     assert post.view.children[0].url == 'https://example.com/release'
     assert post.silent is True
+    assert post.allowed_mentions.everyone is False
+    assert post.allowed_mentions.users is False
+    assert post.allowed_mentions.roles is False
+    assert post.allowed_mentions.replied_user is False
+
+
+def testAllowedMentionsCanBeConfiguredIndividually(tmp_path):
+    (tmp_path / 'notice.yaml').write_text(
+        'content: Notice\nallowed_mentions:\n  roles: false\n',
+        encoding='utf-8',
+    )
+
+    post = loadPost('notice', tmp_path)
+
+    assert post.allowed_mentions.roles is False
+    assert post.allowed_mentions.users == True
+    assert post.allowed_mentions.everyone == True
+
+
+@pytest.mark.parametrize(
+    ('value', 'message'),
+    [
+        ('true', 'mapping'),
+        ('roles: "yes"', 'true or false'),
+        ('unknown: false', 'Unsupported allowed_mentions key'),
+    ],
+)
+def testValidatesAllowedMentions(value, message, tmp_path):
+    (tmp_path / 'notice.yaml').write_text(
+        f'content: Notice\nallowed_mentions:\n  {value}\n',
+        encoding='utf-8',
+    )
+
+    with pytest.raises(ValueError, match=message):
+        loadPost('notice', tmp_path)
 
 
 def testRequiresExtensionWhenNamesCollide(tmp_path):

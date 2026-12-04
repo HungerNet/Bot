@@ -12,6 +12,7 @@ _ALLOWED_POST_KEYS = {
     'poll',
     'attachments',
     'suppress_embeds',
+    'allowed_mentions',
     'silent',
     'tts',
     'buttons',
@@ -25,6 +26,7 @@ class PostDefinition:
     poll: object
     attachments: list
     suppress_embeds: bool
+    allowed_mentions: discord.AllowedMentions | None
     silent: bool
     tts: bool
     view: discord.ui.View
@@ -66,6 +68,7 @@ def loadPost(name, directory):
             poll=None,
             attachments=[],
             suppress_embeds=False,
+            allowed_mentions=None,
             silent=False,
             tts=False,
             view=None,
@@ -103,6 +106,7 @@ def loadPost(name, directory):
         poll=poll,
         attachments=attachments,
         suppress_embeds=_boolean(definition, 'suppress_embeds', False),
+        allowed_mentions=_build_allowed_mentions(definition.get('allowed_mentions')),
         silent=_boolean(definition, 'silent', False),
         tts=_boolean(definition, 'tts', False),
         view=view,
@@ -242,3 +246,19 @@ def _boolean(values, key, default):
     if not isinstance(value, bool):
         raise ValueError(f'{key} must be true or false.')
     return value
+
+
+def _build_allowed_mentions(value):
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError('allowed_mentions must be a mapping.')
+
+    supported = {'everyone', 'users', 'roles', 'replied_user'}
+    unknown = set(value) - supported
+    if unknown:
+        keys = ', '.join(sorted(unknown))
+        raise ValueError(f'Unsupported allowed_mentions key(s): {keys}')
+    if any(not isinstance(enabled, bool) for enabled in value.values()):
+        raise ValueError('allowed_mentions values must be true or false.')
+    return discord.AllowedMentions(**value)

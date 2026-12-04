@@ -1,5 +1,4 @@
 run: true
 version: '1.0-alpha.16'
 description: |
-  - Notify the notification channel when Oxide successfully connects to the server
-  - Updated naming conventions for parameters and variables
+  Add more post features

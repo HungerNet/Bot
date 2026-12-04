@@ -51,12 +51,14 @@ def registerPostCommand(bot):
             kwargs['silent'] = True
         if definition.tts:
             kwargs['tts'] = True
-        if len(kwargs) == 1:
+        if not kwargs:
             await interaction.response.send_message(
                 embed=brandedEmbed(':circle_alert: Post not sent', {'Reason': 'The post definition has no message content.'}),
                 ephemeral=True,
             )
             return
+        if definition.allowed_mentions is not None:
+            kwargs['allowed_mentions'] = definition.allowed_mentions
 
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
