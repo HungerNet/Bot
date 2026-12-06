@@ -1,4 +1,4 @@
 run: true
-version: '1.0-alpha.18'
+version: '1.0-alpha.19'
 description: |
   `permissions.yaml` is now loaded by mapres's configloader
