@@ -1,4 +1,4 @@
 run: true
-version: '1.0-alpha.23'
-description: |
+version: '1.0-alpha.24'
+description: |-
   Added `/restart` command
