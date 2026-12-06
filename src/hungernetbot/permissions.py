@@ -1,8 +1,10 @@
 import re
 from pathlib import Path
 
-import yaml
 from discord import app_commands
+from mapres.configloader import loadConfig
+
+from .configclasses.permissions import PermissionConfig
 
 
 _NODE_PATTERN = re.compile(r'[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\Z')
@@ -11,24 +13,14 @@ _NODE_PATTERN = re.compile(r'[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\Z')
 class PermissionManager:
     def __init__(self, config_path):
         self.config_path = Path(config_path)
-        if not self.config_path.exists():
-            self.config_path.parent.mkdir(parents=True, exist_ok=True)
-            default_path = Path(__file__).parent / 'defaultconfigs' / 'permissions.yaml'
-            self.config_path.write_text(default_path.read_text(encoding='utf-8'), encoding='utf-8')
-        self.users, self.roles = self._load()
-
-    def _load(self):
+        PermissionConfig.__user_config_path__ = str(self.config_path)
         try:
-            data = yaml.safe_load(self.config_path.read_text(encoding='utf-8'))
-        except (OSError, yaml.YAMLError) as exc:
+            config = loadConfig(PermissionConfig, runtime_path=str(self.config_path))
+        except Exception as exc:
             raise ValueError(f'Could not read permissions configuration {self.config_path}: {exc}') from exc
 
-        if not isinstance(data, dict) or set(data) - {'users', 'roles'}:
-            raise ValueError(f'{self.config_path} must contain only users and roles mappings')
-
-        users = self._load_principals(data.get('users', {}), 'users')
-        roles = self._load_principals(data.get('roles', {}), 'roles')
-        return users, roles
+        self.users = self._load_principals(config.users, 'users')
+        self.roles = self._load_principals(config.roles, 'roles')
 
     def _load_principals(self, entries, principal_type):
         if not isinstance(entries, dict):

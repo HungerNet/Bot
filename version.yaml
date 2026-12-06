@@ -1,4 +1,4 @@
 run: true
 version: '1.0-alpha.18'
 description: |
-  Added ACL permission nodes for slash commands
+  `permissions.yaml` is now loaded by mapres's configloader
