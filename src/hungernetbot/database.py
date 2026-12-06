@@ -14,7 +14,6 @@ CREATE TABLE IF NOT EXISTS guilds (
 
 CREATE TABLE IF NOT EXISTS guild_settings (
     guild_id INTEGER PRIMARY KEY,
-    staff_role_id INTEGER,
     notification_channel_id INTEGER,
     oxide_channel_id INTEGER,
     owner_user_id INTEGER
@@ -70,7 +69,6 @@ class LinkedRepo:
 @dataclass
 class GuildSettings:
     guild_id: int
-    staff_role_id: int = None
     notification_channel_id: int = None
     oxide_channel_id: int = None
     owner_user_id: int = None
@@ -163,7 +161,7 @@ class Database:
 
     async def getGuildSettings(self, guild_id):
         async with self._conn().execute(
-            'SELECT guild_id, staff_role_id, notification_channel_id, oxide_channel_id, owner_user_id '
+            'SELECT guild_id, notification_channel_id, oxide_channel_id, owner_user_id '
             'FROM guild_settings WHERE guild_id = ?',
             (guild_id,),
         ) as cursor:
@@ -172,7 +170,7 @@ class Database:
 
     async def listGuildSettings(self):
         async with self._conn().execute(
-            'SELECT guild_id, staff_role_id, notification_channel_id, oxide_channel_id, owner_user_id '
+            'SELECT guild_id, notification_channel_id, oxide_channel_id, owner_user_id '
             'FROM guild_settings '
             'WHERE notification_channel_id IS NOT NULL OR oxide_channel_id IS NOT NULL'
         ) as cursor:
@@ -181,7 +179,6 @@ class Database:
 
     async def setGuildSetting(self, guild_id, setting, value):
         columns = {
-            'staff_role_id': 'staff_role_id',
             'notification_channel_id': 'notification_channel_id',
             'oxide_channel_id': 'oxide_channel_id',
             'owner_user_id': 'owner_user_id',

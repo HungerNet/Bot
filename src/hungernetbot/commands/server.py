@@ -7,33 +7,29 @@ from mapres import res
 from ..embeds import brandedEmbed, statusEmoji, truncate
 
 
-async def _authorized(interaction, bot):
-    settings = await bot.database.getGuildSettings(interaction.guild_id)
-    if settings.staff_role_id is None:
-        return False
-    return any(role.id == settings.staff_role_id for role in interaction.user.roles)
+async def _authorized(interaction, bot, permission_node):
+    return bot.permissions.allows(interaction, permission_node)
 
 
-async def _deny(interaction, bot):
-    settings = await bot.database.getGuildSettings(interaction.guild_id)
-    staff = f'<@&{settings.staff_role_id}>' if settings.staff_role_id else 'STAFF'
+async def _deny(interaction):
     await interaction.followup.send(
-        embed=brandedEmbed(':ban: Access denied', {'Required staff role': staff}),
+        embed=brandedEmbed(':ban: Access denied', {'Reason': 'You do not have permission to use this command.'}),
         ephemeral=True,
     )
 
 
 class PowerControlView(discord.ui.View):
-    def __init__(self, bot, server, display_name):
+    def __init__(self, bot, server, display_name, permission_node):
         super().__init__(timeout=30)
         self.bot = bot
         self.server = server
         self.display_name = display_name
+        self.permission_node = permission_node
 
     async def perform(self, interaction, action):
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not await _authorized(interaction, self.bot):
-            await _deny(interaction, self.bot)
+        if not await _authorized(interaction, self.bot, self.permission_node):
+            await _deny(interaction)
             return
         try:
             await asyncio.to_thread(self.server.powerAction, action)
@@ -67,6 +63,7 @@ class PowerControlView(discord.ui.View):
 
 def _register_server_group(bot, server_config, server):
     display_name = server_config.display_name
+    power_permission = f'commands.{server_config.name}.power'
     group = app_commands.Group(name=server_config.name, description=server_config.description)
 
     @group.command(name='status', description=f'Check {display_name} status.')
@@ -128,8 +125,8 @@ def _register_server_group(bot, server_config, server):
     ])
     async def power(interaction: discord.Interaction, action: app_commands.Choice[str] = None):
         await interaction.response.defer(thinking=True, ephemeral=True)
-        if not await _authorized(interaction, bot):
-            await _deny(interaction, bot)
+        if not await _authorized(interaction, bot, power_permission):
+            await _deny(interaction)
             return
         if action is None:
             try:
@@ -139,7 +136,7 @@ def _register_server_group(bot, server_config, server):
                 status = f'Unavailable: {truncate(exc, 700)}'
             await interaction.followup.send(
                 embed=brandedEmbed(f':circle_power_yellow: {display_name} power', {'Status': status}),
-                view=PowerControlView(bot, server, display_name),
+                view=PowerControlView(bot, server, display_name, power_permission),
                 ephemeral=True,
             )
             return
@@ -162,8 +159,8 @@ def _register_server_group(bot, server_config, server):
     @app_commands.describe(command='Console command to run')
     async def runCommand(interaction: discord.Interaction, command: str):
         await interaction.response.defer(thinking=True, ephemeral=True)
-        if not await _authorized(interaction, bot):
-            await _deny(interaction, bot)
+        if not await _authorized(interaction, bot, f'commands.{server_config.name}.admin.run'):
+            await _deny(interaction)
             return
         try:
             output = await asyncio.to_thread(server.sendCommand, command, show_console=False)
@@ -181,8 +178,8 @@ def _register_server_group(bot, server_config, server):
         @admin_group.command(name='statistics', description=f'Show statistics for {display_name}.')
         async def statistics(interaction: discord.Interaction):
             await interaction.response.defer(thinking=True, ephemeral=True)
-            if not await _authorized(interaction, bot):
-                await _deny(interaction, bot)
+            if not await _authorized(interaction, bot, f'commands.{server_config.name}.admin.statistics'):
+                await _deny(interaction)
                 return
 
             def readStatistics():

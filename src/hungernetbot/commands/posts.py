@@ -8,16 +8,8 @@ from ..posts import loadPost
 def registerPostCommand(bot):
     @bot.tree.command(name='post', description='Publish a configured Markdown or YAML post here.')
     @app_commands.describe(name='Post file name, optionally ending in .md or .yaml')
-    @app_commands.default_permissions(manage_guild=True)
     @app_commands.guild_only()
     async def post(interaction: discord.Interaction, name: str):
-        if not interaction.user.guild_permissions.manage_guild:
-            await interaction.response.send_message(
-                embed=brandedEmbed(':ban: Access denied', {'Reason': 'Manage Server permission is required.'}),
-                ephemeral=True,
-            )
-            return
-
         try:
             definition = loadPost(name, bot.settings.posts_directory)
         except (FileNotFoundError, ValueError) as exc:

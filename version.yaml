@@ -1,4 +1,4 @@
 run: true
 version: '1.0-alpha.17'
 description: |
-  Add more post features
+  Added ACL permission nodes for slash commands

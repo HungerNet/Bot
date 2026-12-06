@@ -12,6 +12,7 @@ from .database import Database
 from .embeds import brandedEmbed, statusEmoji
 from .github import createGithubRouter
 from .github.dispatcher import GitHubDispatcher
+from .permissions import PermissionCommandTree, PermissionManager
 from .webhooks import createBridgeWebhook
 
 
@@ -41,8 +42,10 @@ class HungerNetBot(commands.Bot):
             command_prefix='!',
             intents=discord.Intents.default(),
             helpCommand=None,
+            tree_cls=PermissionCommandTree,
         )
         self.settings = settings
+        self.permissions = PermissionManager(settings.permissions_path)
         self.database = Database(settings.database_path)
         self.panel = None
         self.servers = {}

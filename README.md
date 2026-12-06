@@ -30,6 +30,19 @@ The bot reads configuration from environment variables. Secrets are never stored
 
 Set these variables in the process environment or your deployment platform. On first startup, MapRes `loadConfig` creates `data/config.yaml` from `defaultconfigs/config.yaml`. It does not overwrite an existing file. Edit that file and restart the bot.
 
+On first startup, the bot also creates `data/permissions.yaml` with empty `users` and `roles` mappings. Add Discord user or role IDs with lists of permission nodes, then restart the bot:
+
+```yaml
+users:
+  "123456789012345678":
+    - commands.ping
+roles:
+  "234567890123456789":
+    - commands.smp.admin
+```
+
+Command nodes use `commands.<slash-command-path>`; dots separate nested commands. A node grants its descendants, so `commands.smp.admin` grants both `/smp admin run` and `/smp admin statistics`. User IDs and role IDs are alternative grants. Server owners and members with Discord Administrator bypass this file; Manage Server alone does not. Everyone else is denied unless a user or one of their roles matches.
+
 ```yaml
 servers:
   - name: smp
@@ -49,12 +62,12 @@ For Calagopus, allocate one `SERVER_PORT`. Both webhook routes share it: `/githu
 
 ## Commands
 
-- `/settings show`, `/settings staff-role`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. `/oxide channel` sets the destination for Oxide notifications. These commands require Manage Server permission.
-- Settings are independent per Discord server. Without a notification channel, the bot skips its ready notification; without an Oxide channel, it skips Oxide notifications. Unset staff-role and alert-owner values display as `STAFF` and `OWNER`; the owner is only mentioned in critical alerts and does not bypass staff authorization.
+- `/settings show`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. `/oxide channel` sets the destination for Oxide notifications. Access is controlled by `data/permissions.yaml`.
+- Settings are independent per Discord server. Without a notification channel, the bot skips its ready notification; without an Oxide channel, it skips Oxide notifications. The alert owner is only mentioned in critical alerts and does not bypass command permissions.
 - Each configured YAML server name becomes a top-level command group, such as `/smp status`, `/smp players`, and `/smp power`.
-- `/smp admin run` and `/smp admin statistics` require the configured staff role.
-- `/github link`, `/github unlink`, `/github list`, and `/github route` manage repository destinations. These require Manage Server permission.
-- `/post <name>` publishes a configured `.md` or `.yaml` file to the channel where it is invoked. This requires Manage Server permission.
+- `/smp admin run` and `/smp admin statistics` are controlled by their `commands.smp.admin` permission node.
+- `/github link`, `/github unlink`, `/github list`, and `/github route` manage repository destinations and use their respective `commands.github.*` nodes.
+- `/post <name>` publishes a configured `.md` or `.yaml` file to the channel where it is invoked and uses the `commands.post` node.
 - `/ping` and `/help` provide bot status and command guidance.
 
 The shared webhook server handles GitHub at `/github/webhook` and HungerBridge at `/webhook`. Configure the GitHub URL and `GITHUB_WEBHOOK_SECRET` in each organization or repository webhook; HungerBridge requests use the `X-Webhook-Token` header.

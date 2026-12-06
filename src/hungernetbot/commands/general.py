@@ -39,7 +39,7 @@ def registerGeneralCommands(bot):
         )
         embed.add_field(
             name=f'{settings_icon} Settings',
-            value='`/settings show`, `/settings staff-role`, `/settings notification-channel`, '
+            value='`/settings show`, `/settings notification-channel`, '
                   '`/settings owner`, `/settings clear`, `/oxide channel`',
             inline=False,
         )

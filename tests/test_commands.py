@@ -33,7 +33,8 @@ def testRegistersPublicAndDynamicServerCommandGroups():
 
     settings = bot.tree.get_command('settings')
     settings_names = {command.name for command in settings.commands}
-    assert {'show', 'staff-role', 'notification-channel', 'owner', 'clear'} <= settings_names
+    assert {'show', 'notification-channel', 'owner', 'clear'} <= settings_names
+    assert 'staff-role' not in settings_names
 
     oxide = bot.tree.get_command('oxide')
     assert {'channel'} <= {command.name for command in oxide.commands}

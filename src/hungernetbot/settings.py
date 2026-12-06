@@ -20,6 +20,7 @@ class SettingsManager:
         ):
             setattr(self, field, getattr(self.environment, field))
 
+        self.permissions_path = self.database_path.parent / 'permissions.yaml'
         config_manager = ServerConfigManager(self.database_path.parent / 'config.yaml')
         self.config = config_manager.config
         self.servers = config_manager.servers

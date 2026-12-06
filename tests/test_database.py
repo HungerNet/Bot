@@ -1,6 +1,7 @@
 import asyncio
 
 import aiosqlite
+import pytest
 
 from hungernetbot.database import Database
 
@@ -37,22 +38,19 @@ def testGuildSettingsAreIsolatedAndOptional(tmp_path):
 
         first = await database.getGuildSettings(10)
         second = await database.getGuildSettings(20)
-        assert first.staff_role_id is None
         assert first.notification_channel_id is None
         assert first.oxide_channel_id is None
         assert first.owner_user_id is None
-        assert second.staff_role_id is None
 
-        await database.setGuildSetting(10, 'staff_role_id', 100)
+        with pytest.raises(ValueError, match='Unknown guild setting'):
+            await database.setGuildSetting(10, 'staff_role_id', 100)
         await database.setGuildSetting(10, 'notification_channel_id', 200)
         await database.setGuildSetting(10, 'oxide_channel_id', 201)
         await database.setGuildSetting(10, 'owner_user_id', 300)
         configured = await database.getGuildSettings(10)
-        assert configured.staff_role_id == 100
         assert configured.notification_channel_id == 200
         assert configured.oxide_channel_id == 201
         assert configured.owner_user_id == 300
-        assert (await database.getGuildSettings(20)).staff_role_id is None
         assert [settings.guild_id for settings in await database.listGuildSettings()] == [10]
 
         await database.setGuildSetting(10, 'notification_channel_id', None)
