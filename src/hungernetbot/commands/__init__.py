@@ -1,6 +1,7 @@
 from .general import registerGeneralCommands
 from .github import registerGithubCommands
 from .oxide import registerOxideCommands
+from .permissions import registerPermissionCommands
 from .posts import registerPostCommand
 from .server import registerServerCommands
 from .settings import registerSettingsCommands
@@ -13,3 +14,4 @@ def registerCommands(bot):
     registerServerCommands(bot)
     registerSettingsCommands(bot)
     registerOxideCommands(bot)
+    registerPermissionCommands(bot)

@@ -72,6 +72,7 @@ For Calagopus, allocate one `SERVER_PORT`. Both webhook routes share it: `/githu
 - `/smp admin run` and `/smp admin statistics` are controlled by their `smp.admin` permission node.
 - `/github link`, `/github unlink`, `/github list`, and `/github route` manage repository destinations and use their respective `github.*` wildcard or exact nodes.
 - `/post <name>` publishes a configured `.md` or `.yaml` file to the channel where it is invoked and uses the `post` node.
+- `/permissions check` lets the server owner or a Discord Administrator check whether a member can use a command. Enter paths such as `/smp players` or `smp.players`.
 - `/ping` and `/help` provide bot status and command guidance.
 
 The shared webhook server handles GitHub at `/github/webhook` and HungerBridge at `/webhook`. Configure the GitHub URL and `GITHUB_WEBHOOK_SECRET` in each organization or repository webhook; HungerBridge requests use the `X-Webhook-Token` header.

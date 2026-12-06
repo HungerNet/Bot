@@ -1,11 +1,12 @@
 import asyncio
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import discord
 from discord.ext import commands
 
 from hungernetbot.commands import registerCommands, registerPostCommand
+from hungernetbot.commands.permissions import registerPermissionCommands
 
 
 def testRegistersPublicAndDynamicServerCommandGroups():
@@ -28,7 +29,7 @@ def testRegistersPublicAndDynamicServerCommandGroups():
 
     names = {command.name for command in bot.tree.get_commands()}
 
-    assert {'github', 'settings', 'oxide', 'post', 'ping', 'help', 'smp', 'dev'} <= names
+    assert {'github', 'settings', 'oxide', 'permissions', 'post', 'ping', 'help', 'smp', 'dev'} <= names
     assert 'server' not in names
 
     settings = bot.tree.get_command('settings')
@@ -76,3 +77,56 @@ def testPostPassesConfiguredAllowedMentions(tmp_path):
     assert allowed_mentions.everyone is False
     assert allowed_mentions.users is False
     assert allowed_mentions.roles is False
+
+
+def testPermissionCheckEvaluatesTargetMemberForNestedCommand():
+    bot = commands.Bot(command_prefix='!', intents=discord.Intents.none())
+    bot.permissions = SimpleNamespace(allows=Mock(return_value=True))
+    smp = discord.app_commands.Group(name='smp', description='SMP commands')
+
+    @smp.command(name='players', description='List players')
+    async def players(interaction):
+        pass
+
+    bot.tree.add_command(smp)
+    registerPermissionCommands(bot)
+    check = bot.tree.get_command('permissions').get_command('check')
+    guild = SimpleNamespace(owner_id=100)
+    member = SimpleNamespace(id=200, mention='<@200>', roles=[], guild_permissions=None)
+    interaction = SimpleNamespace(
+        guild=guild,
+        user=SimpleNamespace(
+            id=100,
+            guild_permissions=SimpleNamespace(administrator=False),
+        ),
+        response=SimpleNamespace(send_message=AsyncMock()),
+    )
+
+    asyncio.run(check.callback(interaction, member, '/smp players'))
+
+    checked_interaction = bot.permissions.allows.call_args.args[0]
+    assert checked_interaction.guild is guild
+    assert checked_interaction.user is member
+    assert bot.permissions.allows.call_args.args[1] == 'smp.players'
+    embed = interaction.response.send_message.call_args.kwargs['embed']
+    assert embed.fields[-1].value == 'Yes'
+
+
+def testPermissionCheckRejectsNonAdminRequester():
+    bot = commands.Bot(command_prefix='!', intents=discord.Intents.none())
+    bot.permissions = SimpleNamespace(allows=Mock())
+    registerPermissionCommands(bot)
+    check = bot.tree.get_command('permissions').get_command('check')
+    interaction = SimpleNamespace(
+        guild=SimpleNamespace(owner_id=100),
+        user=SimpleNamespace(
+            id=200,
+            guild_permissions=SimpleNamespace(administrator=False),
+        ),
+        response=SimpleNamespace(send_message=AsyncMock()),
+    )
+
+    asyncio.run(check.callback(interaction, SimpleNamespace(), 'smp.players'))
+
+    bot.permissions.allows.assert_not_called()
+    interaction.response.send_message.assert_awaited_once()

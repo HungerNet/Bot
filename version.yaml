@@ -1,4 +1,4 @@
 run: true
 version: '1.0-alpha.21'
 description: |
-  Updated permissions test
+  Added `/permissions check` command to check if a user has a specific permission
