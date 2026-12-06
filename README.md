@@ -30,6 +30,8 @@ The bot reads configuration from environment variables. Secrets are never stored
 
 Set these variables in the process environment or your deployment platform. On first startup, MapRes `loadConfig` creates `data/config.yaml` from `defaultconfigs/config.yaml`. It does not overwrite an existing file. Edit that file and restart the bot.
 
+Set `bot-server-id` in `data/config.yaml` to the Calagopus server ID that runs this bot. When it is `CHANGE_ME`, `/restart` remains disabled. The command is limited to Discord Administrators, asks for confirmation, and restarts the bot container for every guild it serves.
+
 On first startup, the bot also creates `data/permissions.yaml` with empty `users` and `roles` mappings. Add Discord user or role IDs with lists of permission nodes, then restart the bot:
 
 ```yaml

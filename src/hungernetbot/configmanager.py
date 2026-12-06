@@ -15,6 +15,10 @@ class ServerConfigManager:
         except Exception as exc:
             raise ValueError(f'Could not read server configuration {config_path}: {exc}') from exc
 
+        bot_server_id = self.config.bot_server_id
+        if not isinstance(bot_server_id, str) or not bot_server_id.strip():
+            raise ValueError(f'{config_path} bot-server-id must be a non-empty server ID')
+        self.bot_server_id = None if bot_server_id == 'CHANGE_ME' else bot_server_id
         self.servers = self._load_servers(self.config.servers)
 
     def _load_servers(self, entries):
@@ -23,7 +27,7 @@ class ServerConfigManager:
 
         servers = []
         names = set()
-        reserved_names = {'github', 'settings', 'post', 'ping', 'help'}
+        reserved_names = {'github', 'settings', 'permissions', 'restart', 'post', 'ping', 'help'}
 
         for index, entry in enumerate(entries):
             label = f'{self.config_path} servers[{index}]'

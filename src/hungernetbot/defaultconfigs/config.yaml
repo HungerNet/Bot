@@ -1,3 +1,5 @@
+bot-server-id: CHANGE_ME
+
 servers:
   - name: server
     description: My Generic Server

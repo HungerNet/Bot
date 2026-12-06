@@ -9,6 +9,7 @@ class ServerConfig:
     __user_config_path__ = './data/config.yaml'
     __default_config_path__ = 'defaultconfigs/config.yaml'
 
+    bot_server_id: str = 'bot-server-id'
     servers: list = 'servers'
 
 
@@ -27,4 +28,5 @@ class ServerSettings:
 
 
 class fallbacks:
+    bot_server_id = 'CHANGE_ME'
     servers = []

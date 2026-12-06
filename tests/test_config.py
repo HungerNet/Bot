@@ -31,7 +31,6 @@ def testSettingsRequireYamlServerConfig(monkeypatch, tmp_path):
     assert settings.dev_guild_ids == [21, 22]
     assert settings.database_path == data_directory / 'bot.sqlite3'
     assert settings.posts_directory == tmp_path / 'posts'
-
     monkeypatch.setenv('WEBHOOK_PORT', '30004')
     assert EnvironmentSettings.fromEnvironment().webhook_port == 30004
 
@@ -41,7 +40,7 @@ def testSettingsLoadMultipleServersFromYaml(monkeypatch, tmp_path):
     data_directory.mkdir()
     config_path = data_directory / 'config.yaml'
     config_path.write_text(
-        '''
+      '''bot-server-id: bot-api-id
 servers:
   - name: smp
     description: Survival Multiplayer Server
@@ -71,6 +70,7 @@ servers:
 
     settings = SettingsManager()
 
+    assert settings.bot_server_id == 'bot-api-id'
     assert [server.name for server in settings.servers] == ['smp', 'dev']
     assert settings.servers[0].description == 'Survival Multiplayer Server'
     assert settings.servers[0].server_id == 'smp-id'

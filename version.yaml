@@ -1,4 +1,4 @@
 run: true
-version: '1.0-alpha.22'
+version: '1.0-alpha.23'
 description: |
-  Fixed DEV_GUILD_ID bug
+  Added `/restart` command

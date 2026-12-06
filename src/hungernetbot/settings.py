@@ -23,4 +23,5 @@ class SettingsManager:
         self.permissions_path = self.database_path.parent / 'permissions.yaml'
         config_manager = ServerConfigManager(self.database_path.parent / 'config.yaml')
         self.config = config_manager.config
+        self.bot_server_id = config_manager.bot_server_id
         self.servers = config_manager.servers

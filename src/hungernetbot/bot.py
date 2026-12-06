@@ -48,6 +48,7 @@ class HungerNetBot(commands.Bot):
         self.permissions = PermissionManager(settings.permissions_path)
         self.database = Database(settings.database_path)
         self.panel = None
+        self.bot_server = None
         self.servers = {}
         self.bridge_webhook = None
         self._webhook_task = None
@@ -62,6 +63,12 @@ class HungerNetBot(commands.Bot):
             api_key=self.settings.panel_api_key,
             name='HungerNet Panel',
         )
+        if self.settings.bot_server_id is not None:
+            self.bot_server = await asyncio.to_thread(
+                self.panel.servers.getServer,
+                self.settings.bot_server_id,
+                name='HungerNet Bot',
+            )
         for server_config in self.settings.servers:
             if server_config.minecraft_server:
                 address = f'{server_config.server_ip}:{server_config.server_port}'

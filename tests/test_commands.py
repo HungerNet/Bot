@@ -7,6 +7,7 @@ from discord.ext import commands
 
 from hungernetbot.commands import registerCommands, registerPostCommand
 from hungernetbot.commands.permissions import registerPermissionCommands
+from hungernetbot.commands.restart import RestartConfirmationView, registerRestartCommand
 
 
 def testRegistersPublicAndDynamicServerCommandGroups():
@@ -29,7 +30,7 @@ def testRegistersPublicAndDynamicServerCommandGroups():
 
     names = {command.name for command in bot.tree.get_commands()}
 
-    assert {'github', 'settings', 'oxide', 'permissions', 'post', 'ping', 'help', 'smp', 'dev'} <= names
+    assert {'github', 'settings', 'oxide', 'permissions', 'restart', 'post', 'ping', 'help', 'smp', 'dev'} <= names
     assert 'server' not in names
 
     settings = bot.tree.get_command('settings')
@@ -131,3 +132,41 @@ def testPermissionCheckRejectsNonAdminRequester():
 
     bot.permissions.allows.assert_not_called()
     interaction.response.send_message.assert_awaited_once()
+
+
+def testRestartCommandRequiresAdministrator():
+    bot = commands.Bot(command_prefix='!', intents=discord.Intents.none())
+    bot.bot_server = object()
+    registerRestartCommand(bot)
+    command = bot.tree.get_command('restart')
+    interaction = SimpleNamespace(
+        user=SimpleNamespace(guild_permissions=SimpleNamespace(administrator=False)),
+        response=SimpleNamespace(send_message=AsyncMock()),
+    )
+
+    asyncio.run(command.callback(interaction))
+
+    interaction.response.send_message.assert_awaited_once_with(
+        'Discord Administrator permission is required to restart the bot.',
+        ephemeral=True,
+    )
+
+
+def testRestartCommandRequiresExplicitConfirmation():
+    bot = commands.Bot(command_prefix='!', intents=discord.Intents.none())
+    bot.bot_server = object()
+    registerRestartCommand(bot)
+    command = bot.tree.get_command('restart')
+    interaction = SimpleNamespace(
+        user=SimpleNamespace(
+            id=100,
+            guild_permissions=SimpleNamespace(administrator=True),
+        ),
+        response=SimpleNamespace(send_message=AsyncMock()),
+    )
+
+    asyncio.run(command.callback(interaction))
+
+    kwargs = interaction.response.send_message.call_args.kwargs
+    assert kwargs['ephemeral'] is True
+    assert isinstance(kwargs['view'], RestartConfirmationView)
