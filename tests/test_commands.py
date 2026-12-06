@@ -88,10 +88,11 @@ def testPermissionCheckEvaluatesTargetMemberForNestedCommand():
     async def players(interaction):
         pass
 
-    bot.tree.add_command(smp)
+    guild_scope = discord.Object(id=1234)
+    bot.tree.add_command(smp, guild=guild_scope)
     registerPermissionCommands(bot)
     check = bot.tree.get_command('permissions').get_command('check')
-    guild = SimpleNamespace(owner_id=100)
+    guild = SimpleNamespace(id=guild_scope.id, owner_id=100)
     member = SimpleNamespace(id=200, mention='<@200>', roles=[], guild_permissions=None)
     interaction = SimpleNamespace(
         guild=guild,

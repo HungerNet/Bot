@@ -41,7 +41,11 @@ def registerPermissionCommands(bot):
             return
 
         command_path = _normalize_command_path(command)
-        if command_path not in set(_command_paths(bot.tree.get_commands())):
+        registered_commands = [
+            *bot.tree.get_commands(),
+            *bot.tree.get_commands(guild=interaction.guild),
+        ]
+        if command_path not in set(_command_paths(registered_commands)):
             await interaction.response.send_message(
                 embed=brandedEmbed(
                     'Command not found',
