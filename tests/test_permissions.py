@@ -33,8 +33,8 @@ def testPermissionManagerCreatesEmptyDenyByDefaultConfig(tmp_path):
 def testPermissionManagerMatchesUserOrRoleAndInheritsParentNodes(tmp_path):
     config_path = tmp_path / 'permissions.yaml'
     config_path.write_text(
-        'users:\n  "123":\n    - github.link\n'
-        'roles:\n  "456":\n    - smp.admin\n',
+        'users:\n  123:\n    - github.link\n'
+        'roles:\n  456:\n    - smp.admin\n',
         encoding='utf-8',
     )
     manager = PermissionManager(config_path)
