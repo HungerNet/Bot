@@ -63,7 +63,7 @@ class PowerControlView(discord.ui.View):
 
 def _register_server_group(bot, server_config, server):
     display_name = server_config.display_name
-    power_permission = f'commands.{server_config.name}.power'
+    power_permission = f'{server_config.name}.power'
     group = app_commands.Group(name=server_config.name, description=server_config.description)
 
     @group.command(name='status', description=f'Check {display_name} status.')
@@ -159,7 +159,7 @@ def _register_server_group(bot, server_config, server):
     @app_commands.describe(command='Console command to run')
     async def runCommand(interaction: discord.Interaction, command: str):
         await interaction.response.defer(thinking=True, ephemeral=True)
-        if not await _authorized(interaction, bot, f'commands.{server_config.name}.admin.run'):
+        if not await _authorized(interaction, bot, f'{server_config.name}.admin.run'):
             await _deny(interaction)
             return
         try:
@@ -178,7 +178,7 @@ def _register_server_group(bot, server_config, server):
         @admin_group.command(name='statistics', description=f'Show statistics for {display_name}.')
         async def statistics(interaction: discord.Interaction):
             await interaction.response.defer(thinking=True, ephemeral=True)
-            if not await _authorized(interaction, bot, f'commands.{server_config.name}.admin.statistics'):
+            if not await _authorized(interaction, bot, f'{server_config.name}.admin.statistics'):
                 await _deny(interaction)
                 return
 

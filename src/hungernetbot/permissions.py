@@ -7,7 +7,7 @@ from mapres.configloader import loadConfig
 from .configclasses.permissions import PermissionConfig
 
 
-_NODE_PATTERN = re.compile(r'[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\Z')
+_NODE_PATTERN = re.compile(r'(?:[a-z0-9_-]+|\*)(?:\.(?:[a-z0-9_-]+|\*))*\Z')
 
 
 class PermissionManager:
@@ -39,9 +39,27 @@ class PermissionManager:
         return principals
 
     @staticmethod
+    def _segments_match(grant_parts, requested_parts):
+        if not grant_parts:
+            return True
+        if grant_parts[0] == '*':
+            return PermissionManager._segments_match(grant_parts[1:], requested_parts) or (
+                bool(requested_parts)
+                and PermissionManager._segments_match(grant_parts, requested_parts[1:])
+            )
+        return bool(requested_parts) and grant_parts[0] == requested_parts[0] and PermissionManager._segments_match(
+            grant_parts[1:], requested_parts[1:],
+        )
+
+    @staticmethod
     def _grants(nodes, requested_node):
-        parts = requested_node.split('.')
-        return any('.'.join(parts[:index]) in nodes for index in range(1, len(parts) + 1))
+        requested_parts = requested_node.split('.')
+        return any(
+            PermissionManager._segments_match(grant.split('.'), requested_parts)
+            or '.'.join(requested_parts[:index]) in nodes
+            for grant in nodes
+            for index in range(1, len(requested_parts) + 1)
+        )
 
     def allows(self, interaction, requested_node):
         guild = interaction.guild
@@ -65,7 +83,7 @@ class PermissionCommandTree(app_commands.CommandTree):
         command = interaction.command
         if command is not None:
             command_path = '.'.join(command.qualified_name.split())
-            if self.client.permissions.allows(interaction, f'commands.{command_path}'):
+            if self.client.permissions.allows(interaction, command_path):
                 return True
 
         await interaction.response.send_message(

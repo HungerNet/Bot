@@ -1,4 +1,5 @@
 run: true
 version: '1.0-alpha.19'
 description: |
-  `permissions.yaml` is now loaded by mapres's configloader
+  - Added wildcard `*` support for `permissions.yaml`
+  - Removed the `commands.` prefix for clarity
