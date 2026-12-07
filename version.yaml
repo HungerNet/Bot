@@ -1,6 +1,4 @@
 run: true
 version: '1.0-alpha.27'
 description: |
-  - Updated config to be more coherent
-  - Now supports HungerBridge-only mode
-  - Moved some server variables into `config.yaml`
+  Added support for Oxide's `scheduled_restart_cancelled` webook event

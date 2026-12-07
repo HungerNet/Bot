@@ -121,6 +121,52 @@ def testOxideNotificationUsesPerServerChannelAndResolvesTitleOnce():
     assert channel.messages[0]['embed'].title == f'{EmojiMap.bolt_blue} Restart action sent'
 
 
+def testOxideRestartCancellationNotificationIsSupported():
+    class CaptureChannel(discord.abc.Messageable):
+        def __init__(self):
+            self.messages = []
+
+        def _get_channel(self):
+            return self
+
+        async def send(self, **kwargs):
+            self.messages.append(kwargs)
+
+    channel = CaptureChannel()
+    configured_server = SimpleNamespace(bot_id='smp', name='smp', display_name='SMP', oxide_id='smp')
+    configured_guild = SimpleNamespace(guild_id=10, owner_user_id=None)
+
+    class Database:
+        async def listServerOxideChannels(self, bot_id):
+            return [{'guild_id': 10, 'channel_id': 2}] if bot_id == 'smp' else []
+
+        async def getGuildSettings(self, guild_id):
+            return configured_guild
+
+    bot = SimpleNamespace(
+        settings=SimpleNamespace(
+            webhook_port=30004,
+            webhook_host='127.0.0.1',
+            bridge_webhook_token='secret',
+            servers=[configured_server],
+        ),
+        database=Database(),
+        get_channel=lambda channel_id: channel if channel_id == 2 else None,
+    )
+    server = createBridgeWebhook(bot)
+
+    asyncio.run(server._eventHandlers['restartcancelled']({
+        'oxide_id': 'smp',
+        'time': '9:30 PM',
+    }))
+
+    assert len(channel.messages) == 1
+    embed = channel.messages[0]['embed']
+    assert embed.title == f'{EmojiMap.check} Scheduled restart cancelled'
+    assert any(field.name == 'Scheduled time' and field.value == '9:30 PM' for field in embed.fields)
+    assert any('server recovered' in field.value.lower() for field in embed.fields)
+
+
 def testOxideStartupNotificationUsesPerServerChannel():
     class CaptureChannel(discord.abc.Messageable):
         def __init__(self):

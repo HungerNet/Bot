@@ -105,6 +105,16 @@ def createBridgeWebhook(bot):
             {'Scheduled time': data.get('time', 'Unknown time')},
         )
 
+    async def restartCancelled(data):
+        await sendNotification(
+            data,
+            ':check: Scheduled restart cancelled',
+            {
+                'Scheduled time': data.get('time', 'Unknown time'),
+                'Status': 'The server recovered; the restart was cancelled.',
+            },
+        )
+
     async def validationFailed(data):
         await sendNotification(
             data,
@@ -142,6 +152,7 @@ def createBridgeWebhook(bot):
     server.addHandler('serverBackOnline', serverBackOnline)
     server.addHandler('serverFailedRestart', serverFailedRestart)
     server.addHandler('restartScheduled', restartScheduled)
+    server.addHandler('restartCancelled', restartCancelled)
     server.addHandler('validation_fail', validationFailed)
     server.addHandler('unexpectedError', unexpectedError)
     server.addHandler('sampling_fail', samplingFailed)
