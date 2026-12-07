@@ -1,5 +1,5 @@
 run: true
-version: '1.0-alpha.26'
+version: '1.0-alpha.27'
 description: |
   - Updated config to be more coherent
   - Now supports HungerBridge-only mode
