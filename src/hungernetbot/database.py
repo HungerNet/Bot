@@ -89,8 +89,6 @@ class Database:
         self.connection = await aiosqlite.connect(self.path)
         self.connection.row_factory = aiosqlite.Row
         await self.connection.executescript(_SCHEMA)
-        async with self.connection.execute('PRAGMA table_info(guild_settings)') as cursor:
-            columns = {row['name'] for row in await cursor.fetchall()}
         await self.connection.commit()
 
     async def close(self):

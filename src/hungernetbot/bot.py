@@ -5,6 +5,7 @@ import discord
 from calagoapi import Panel
 from calagoapi.extensions import enable
 from discord.ext import commands
+from hungerbridge import BridgeClient
 
 from .commands import registerCommands
 from .settings import SettingsManager
@@ -13,6 +14,7 @@ from .embeds import brandedEmbed, statusEmoji
 from .github import createGithubRouter
 from .github.dispatcher import GitHubDispatcher
 from .permissions import PermissionCommandTree, PermissionManager
+from .serverbackend import ServerRuntime
 from .webhooks import createBridgeWebhook
 
 
@@ -57,37 +59,47 @@ class HungerNetBot(commands.Bot):
     async def setup_hook(self):
         self.settings.posts_directory.mkdir(parents=True, exist_ok=True)
         await self.database.connect()
-        enable('minecraft')
-        self.panel = Panel(
-            url=self.settings.panel_url,
-            api_key=self.settings.panel_api_key,
-            name='HungerNet Panel',
-        )
-        if self.settings.bot_server_id is not None:
+        if self.settings.calagoapi_enabled:
+            enable('minecraft')
+            self.panel = Panel(
+                url=self.settings.panel_url,
+                api_key=self.settings.panel_api_key,
+                name='HungerNet Panel',
+            )
+        if self.settings.bot_server_id is not None and self.panel is not None:
             self.bot_server = await asyncio.to_thread(
                 self.panel.servers.getServer,
                 self.settings.bot_server_id,
                 name='HungerNet Bot',
             )
         for server_config in self.settings.servers:
-            if server_config.minecraft_server:
-                address = f'{server_config.server_ip}:{server_config.server_port}'
-                server = await asyncio.to_thread(
-                    self.panel.minecraft.getServer,
-                    server_config.server_id,
-                    name=server_config.display_name or server_config.description,
-                    address=address,
-                    bridge_url=server_config.bridge_url,
-                    bridge_token_id=server_config.bridge_token_id,
-                    bridge_token_secret=server_config.bridge_token_secret,
-                )
+            if server_config.calagoapi_enabled:
+                if server_config.minecraft_server:
+                    address = f'{server_config.server_ip}:{server_config.server_port}'
+                    panel_server = await asyncio.to_thread(
+                        self.panel.minecraft.getServer,
+                        server_config.server_id,
+                        name=server_config.display_name or server_config.description,
+                        address=address,
+                        bridge_url=server_config.bridge_url,
+                        bridge_token_id=server_config.bridge_token_id,
+                        bridge_token_secret=server_config.bridge_token_secret,
+                    )
+                else:
+                    panel_server = await asyncio.to_thread(
+                        self.panel.servers.getServer,
+                        server_config.server_id,
+                        name=server_config.display_name or server_config.description,
+                    )
+                runtime = ServerRuntime(server_config, panel_server=panel_server)
             else:
-                server = await asyncio.to_thread(
-                    self.panel.servers.getServer,
-                    server_config.server_id,
-                    name=server_config.display_name or server_config.description,
+                bridge_client = BridgeClient(
+                    server_config.bridge_url,
+                    token_id=server_config.bridge_token_id,
+                    token_secret=server_config.bridge_token_secret,
                 )
-            self.servers[server_config.name] = server
+                runtime = ServerRuntime(server_config, bridge_client=bridge_client)
+            self.servers[server_config.name] = runtime
 
         registerCommands(self)
         dispatcher = GitHubDispatcher(self, self.database)
@@ -139,7 +151,7 @@ class HungerNetBot(commands.Bot):
         if self._webhook_task is not None:
             await asyncio.gather(self._webhook_task, return_exceptions=True)
         for server in self.servers.values():
-            server.closeBridge()
+            server.close()
         if self.panel is not None:
             self.panel.close()
         await self.database.close()

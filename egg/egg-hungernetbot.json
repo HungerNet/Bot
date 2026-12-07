@@ -48,66 +48,6 @@
       "user_editable": true,
       "rules": "required|boolean",
       "field_type": "text"
-    },
-    {
-      "name": "Discord Bot Token",
-      "description": "Bot token from the Discord Developer Portal.",
-      "env_variable": "DISCORD_TOKEN",
-      "default_value": "",
-      "user_viewable": false,
-      "user_editable": true,
-      "rules": "required|string|max:200",
-      "field_type": "text"
-    },
-    {
-      "name": "Panel URL",
-      "description": "Calagopus panel base URL.",
-      "env_variable": "PANEL_URL",
-      "default_value": "",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "required|url|max:255",
-      "field_type": "text"
-    },
-    {
-      "name": "Panel API Key",
-      "description": "Calagopus API key with access to the configured Minecraft server.",
-      "env_variable": "PANEL_API_KEY",
-      "default_value": "",
-      "user_viewable": false,
-      "user_editable": true,
-      "rules": "required|string|max:255",
-      "field_type": "text"
-    },
-    {
-      "name": "HungerBridge Webhook Token",
-      "description": "Shared secret checked by the HungerCore webhook receiver.",
-      "env_variable": "BRIDGE_WEBHOOK_TOKEN",
-      "default_value": "",
-      "user_viewable": false,
-      "user_editable": true,
-      "rules": "required|string|min:16|max:255",
-      "field_type": "text"
-    },
-    {
-      "name": "GitHub Webhook Secret",
-      "description": "Secret configured on the organization or repository webhook.",
-      "env_variable": "GITHUB_WEBHOOK_SECRET",
-      "default_value": "",
-      "user_viewable": false,
-      "user_editable": true,
-      "rules": "required|string|min:16|max:255",
-      "field_type": "text"
-    },
-    {
-      "name": "Development Guild IDs",
-      "description": "Optional comma-separated Discord guild IDs for immediate slash command sync.",
-      "env_variable": "DEV_GUILD_IDS",
-      "default_value": "",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "nullable|string|max:500",
-      "field_type": "text"
     }
   ]
 }

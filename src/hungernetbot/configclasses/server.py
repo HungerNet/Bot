@@ -6,10 +6,9 @@ from mapres import datamap
 
 @datamap.braces.config(recursive=True)
 class ServerConfig:
-    __user_config_path__ = './data/config.yaml'
-    __default_config_path__ = 'defaultconfigs/config.yaml'
+    __user_config_path__ = './data/server.yaml'
+    __default_config_path__ = 'defaultconfigs/server.yaml'
 
-    bot_server_id: str = 'bot-server-id'
     servers: list = 'servers'
 
 
@@ -18,9 +17,10 @@ class ServerSettings:
     name: str = ''
     bot_id: str = ''
     oxide_id: Optional[str] = None
+    calagoapi_enabled: bool = False
     description: str = ''
     display_name: Optional[str] = None
-    server_id: str = ''
+    server_id: Optional[str] = None
     minecraft_server: bool = False
     server_ip: Optional[str] = None
     server_port: Optional[int] = None

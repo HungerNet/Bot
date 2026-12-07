@@ -14,4 +14,5 @@ def registerCommands(bot):
     registerServerCommands(bot)
     registerSettingsCommands(bot)
     registerPermissionCommands(bot)
-    registerRestartCommand(bot)
+    if bot.bot_server is not None:
+        registerRestartCommand(bot)

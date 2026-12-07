@@ -6,7 +6,7 @@ from .configclasses.server import ServerConfig, ServerSettings
 
 
 class ServerConfigManager:
-    def __init__(self, config_path):
+    def __init__(self, config_path, calagoapi_enabled):
         self.config_path = config_path
         ServerConfig.__user_config_path__ = str(config_path)
 
@@ -15,13 +15,9 @@ class ServerConfigManager:
         except Exception as exc:
             raise ValueError(f'Could not read server configuration {config_path}: {exc}') from exc
 
-        bot_server_id = self.config.bot_server_id
-        if not isinstance(bot_server_id, str) or not bot_server_id.strip():
-            raise ValueError(f'{config_path} bot-server-id must be a non-empty server ID')
-        self.bot_server_id = None if bot_server_id == 'CHANGE_ME' else bot_server_id
-        self.servers = self._load_servers(self.config.servers)
+        self.servers = self._load_servers(self.config.servers, calagoapi_enabled)
 
-    def _load_servers(self, entries):
+    def _load_servers(self, entries, calagoapi_enabled):
         if not isinstance(entries, list) or not entries:
             raise ValueError(f'{self.config_path} must contain a non-empty servers list')
 
@@ -46,11 +42,22 @@ class ServerConfigManager:
                 if not isinstance(oxide_id, str) or not re.fullmatch(r'[a-z0-9_-]{1,32}', oxide_id):
                     raise ValueError(f'{label}.oxide-id must be a 1-32 character lowercase Oxide server ID')
 
+            panel_enabled = entry.get('calagoapi-enabled')
+            if not isinstance(panel_enabled, bool):
+                raise ValueError(f'{label}.calagoapi-enabled must be true or false')
+            if panel_enabled and not calagoapi_enabled:
+                raise ValueError(f'{label}.calagoapi-enabled cannot be true when global calagoapi is false')
+            if oxide_id is not None and not panel_enabled:
+                raise ValueError(f'{label}.oxide-id can only be used when calagoapi-enabled is true')
+
             server_id = entry.get('server-id')
-            if not isinstance(server_id, str) or not server_id.strip():
-                raise ValueError(f'{label}.server-id is required')
-            if server_id == 'CHANGE_ME':
-                raise ValueError(f'{label}.server-id is still CHANGE_ME; replace it with a Calagopus server UUID or short ID')
+            if panel_enabled:
+                if not isinstance(server_id, str) or not server_id.strip():
+                    raise ValueError(f'{label}.server-id is required when calagoapi-enabled is true')
+                if server_id == 'CHANGE_ME':
+                    raise ValueError(f'{label}.server-id is still CHANGE_ME; replace it with a Calagopus server UUID or short ID')
+            else:
+                server_id = None
 
             minecraft_config = entry.get('minecraft-server', False)
             minecraft_server = minecraft_config is not False
@@ -81,6 +88,10 @@ class ServerConfigManager:
                     raise ValueError(f'{label}.minecraft-server.hungerbridge url, token-id, and token-secret are required')
 
             secret = bridge_values[2]
+            if not panel_enabled and not minecraft_server:
+                raise ValueError(f'{label} must configure minecraft-server when CalagoAPI is disabled for this server')
+            if oxide_id is not None and not minecraft_server:
+                raise ValueError(f'{label}.oxide-id requires a minecraft-server configuration')
             if minecraft_server and secret == 'CHANGE_ME':
                 raise ValueError(f'{label}.minecraft-server.hungerbridge.token-secret is still CHANGE_ME; replace it with the 64 hexadecimal characters from the HungerBridge token pickup')
             if isinstance(secret, int):
@@ -106,6 +117,7 @@ class ServerConfigManager:
                 name=name,
                 bot_id=name,
                 oxide_id=oxide_id,
+                calagoapi_enabled=panel_enabled,
                 description=description,
                 server_id=server_id,
                 display_name=display_name,

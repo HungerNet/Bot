@@ -62,60 +62,7 @@ class PowerControlView(discord.ui.View):
         await self.perform(interaction, 'kill')
 
 
-def _register_server_group(bot, server_config, server):
-    display_name = server_config.display_name
-    power_permission = f'{server_config.name}.power'
-    group = app_commands.Group(name=server_config.name, description=server_config.description)
-
-    @group.command(name='status', description=f'Check {display_name} status.')
-    async def status(interaction: discord.Interaction):
-        await interaction.response.defer(thinking=True)
-        try:
-            online = await asyncio.to_thread(server.isOnline)
-        except Exception as exc:
-            await interaction.followup.send(
-                embed=brandedEmbed(':circle_alert: Status unavailable', {'Error': truncate(exc, 1000)}),
-                ephemeral=True,
-            )
-            return
-        await interaction.followup.send(
-            embed=brandedEmbed(f'{statusEmoji(online)} {display_name}', {'Status': 'Online' if online else 'Offline'})
-        )
-
-    if server_config.minecraft_server:
-        @group.command(name='players', description=f'List players on {display_name}.')
-        async def players(interaction: discord.Interaction):
-            await interaction.response.defer(thinking=True)
-
-            def readPlayers():
-                count = server.bridge.getPlayerCount()
-                result = server.bridge.getPlayers()
-                if isinstance(result, dict):
-                    result = result.get('players', [])
-                if isinstance(result, list):
-                    names = [
-                        player.get('name', str(player)) if isinstance(player, dict) else str(player)
-                        for player in result
-                    ]
-                else:
-                    names = [str(result)] if result else []
-                return count, names
-
-            try:
-                count, names = await asyncio.to_thread(readPlayers)
-            except Exception as exc:
-                await interaction.followup.send(
-                    embed=brandedEmbed(':circle_alert: Players unavailable', {'Error': truncate(exc, 1000)}),
-                    ephemeral=True,
-                )
-                return
-            await interaction.followup.send(
-                embed=brandedEmbed(
-                    f':players: {display_name} players',
-                    {'Count': str(count), 'Players': '\n'.join(names) if names else 'No players online.'},
-                )
-            )
-
+def _register_power_command(group, bot, server, display_name, power_permission):
     @group.command(name='power', description=f'Open power controls for {display_name}.')
     @app_commands.describe(action='Optional action to perform immediately')
     @app_commands.choices(action=[
@@ -154,6 +101,56 @@ def _register_server_group(bot, server_config, server):
             ephemeral=ephemeral,
         )
 
+
+def _register_server_group(bot, server_config, server):
+    display_name = server_config.display_name
+    power_permission = f'{server_config.name}.power'
+    group = app_commands.Group(name=server_config.name, description=server_config.description)
+
+    @group.command(name='status', description=f'Check {display_name} status.')
+    async def status(interaction: discord.Interaction):
+        await interaction.response.defer(thinking=True)
+        try:
+            server_status = await asyncio.to_thread(server.statusLabel)
+        except Exception as exc:
+            await interaction.followup.send(
+                embed=brandedEmbed(':circle_alert: Status unavailable', {'Error': truncate(exc, 1000)}),
+                ephemeral=True,
+            )
+            return
+        await interaction.followup.send(
+            embed=brandedEmbed(
+                f'{statusEmoji(server_status in {"Online", "HungerBridge reachable"})} {display_name}',
+                {'Status': server_status},
+            )
+        )
+
+    if server_config.minecraft_server:
+        @group.command(name='players', description=f'List players on {display_name}.')
+        async def players(interaction: discord.Interaction):
+            await interaction.response.defer(thinking=True)
+
+            try:
+                player_stats = await asyncio.to_thread(server.getPlayerStats)
+                players = player_stats.get('players') or []
+                names = [str(player) for player in players]
+                count = player_stats.get('count', len(names))
+            except Exception as exc:
+                await interaction.followup.send(
+                    embed=brandedEmbed(':circle_alert: Players unavailable', {'Error': truncate(exc, 1000)}),
+                    ephemeral=True,
+                )
+                return
+            await interaction.followup.send(
+                embed=brandedEmbed(
+                    f':players: {display_name} players',
+                    {'Count': str(count), 'Players': '\n'.join(names) if names else 'No players online.'},
+                )
+            )
+
+    if server_config.calagoapi_enabled:
+        _register_power_command(group, bot, server, display_name, power_permission)
+
     admin_group = app_commands.Group(name='admin', description=f'Staff controls for {display_name}.')
 
     @admin_group.command(name='run', description=f'Run a console command on {display_name}.')
@@ -182,22 +179,8 @@ def _register_server_group(bot, server_config, server):
             if not await _authorized(interaction, bot, f'{server_config.name}.admin.statistics'):
                 await _deny(interaction, ephemeral)
                 return
-
-            def readStatistics():
-                server.refresh()
-                return {
-                    'status': server.getStatus(),
-                    'RAM': server.getRAM(gb=True),
-                    'CPU': server.getCPU(),
-                    'Disk': server.getDisk(gb=True),
-                    'Network in': server.getNetworkIn(),
-                    'Network out': server.getNetworkOut(),
-                    'Uptime': server.getUptime(formatted=True),
-                    'TPS': server.bridge.getTPS('1m'),
-                }
-
             try:
-                stats = await asyncio.to_thread(readStatistics)
+                stats = await asyncio.to_thread(server.statistics)
             except Exception as exc:
                 await interaction.followup.send(
                     embed=brandedEmbed(':circle_alert: Statistics unavailable', {'Error': truncate(exc, 1000)}),
@@ -207,16 +190,8 @@ def _register_server_group(bot, server_config, server):
 
             await interaction.followup.send(
                 embed=brandedEmbed(
-                    f':statistics: {display_name} statistics',
-                    {
-                        f'{statusEmoji(stats["status"] == "running")} Status': stats['status'],
-                        ':statistics: CPU': f"{stats['CPU']}%",
-                        'RAM': f"{stats['RAM']} GiB",
-                        'Disk': f"{stats['Disk']} GiB",
-                        'Network': f"In {stats['Network in']} MiB · Out {stats['Network out']} MiB",
-                        'Uptime': str(stats['Uptime']),
-                        'TPS (1m)': str(stats['TPS']),
-                    },
+                        f'{statusEmoji(stats["status"] in {True, "Online", "HungerBridge reachable"})} {display_name} statistics',
+                        {key: value for key, value in stats.items() if key != 'status'},
                 ),
                 ephemeral=ephemeral,
             )

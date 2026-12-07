@@ -36,7 +36,7 @@ class RestartConfirmationView(discord.ui.View):
     async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
         if self.bot.bot_server is None:
             await interaction.response.edit_message(
-                content='Restart is not configured. Set `bot-server-id` in `config.yaml` and restart the bot.',
+                content='Restart is not configured. Set `bot.server-id` in `config.yaml` and restart the bot.',
                 embed=None,
                 view=None,
             )
@@ -81,7 +81,7 @@ def registerRestartCommand(bot):
 
         if bot.bot_server is None:
             await interaction.response.send_message(
-                'Restart is not configured. Set `bot-server-id` in `config.yaml` and restart the bot.',
+                'Restart is not configured. Set `bot.server-id` in `config.yaml` and restart the bot.',
                 ephemeral=ephemeral,
             )
             return

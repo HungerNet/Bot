@@ -1,0 +1,61 @@
+servers:
+  - bot-id: server
+    display-name: Server
+    description: My Generic Server
+    calagoapi-enabled: True
+    server-id: CHANGE_ME
+    minecraft-server: false
+
+  - bot-id: smp
+    display-name: SMP
+    description: My 
+    calagoapi-enabled: True
+    server-id: CHANGE_ME
+    oxide-id: smp
+    minecraft-server:
+      server-ip: mc.smp.com
+      server-port: 25565
+      hungerbridge:
+        url: https://api.smp.com
+        token-id: CHANGE_ME
+        token-secret: CHANGE_ME
+
+  - bot-id: creative
+    display-name: Creative
+    description: My Creative Server
+    calagoapi-enabled: True
+    server-id: CHANGE_ME
+    oxide-id: creative
+    minecraft-server:
+      server-ip: mc.creative.com
+      server-port: 25565
+      hungerbridge:
+        url: https://api.creative.com
+        token-id: CHANGE_ME
+        token-secret: CHANGE_ME
+
+# If calagoapi is not being used, below is what the configuration would look like. the generic server cannot exist, because HungerBridge is a Minecraft mod. server-id isn't used because there is no panel. oxide-id isn't used because oxide only runs on calagopus panels in the first place, and you can disable oxide-id for any server, even if it's powered by calagopus.:
+# servers:
+#   - bot-id: smp
+#     display-name: SMP
+#     description: My SMP
+#     calagoapi-enabled: False
+#     minecraft-server:
+#       server-ip: mc.smp.com
+#       server-port: 25565
+#       hungerbridge:
+#         url: https://api.smp.com
+#         token-id: CHANGE_ME
+#         token-secret: CHANGE_ME
+
+#   - bot-id: creative
+#     display-name: Creative
+#     description: My Creative Server
+#     calagoapi-enabled: False
+#     minecraft-server:
+#       server-ip: mc.creative.com
+#       server-port: 25565
+#       hungerbridge:
+#         url: https://api.creative.com
+#         token-id: CHANGE_ME
+#         token-secret: CHANGE_ME

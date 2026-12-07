@@ -12,11 +12,11 @@ When changing package constraints, regenerate the Bot lockfile with `uv lock` an
 
 1. Import the egg and create a server using Python 3.12 or 3.13.
 2. Allocate one TCP port to the server. Calagopus exposes it as `SERVER_PORT`; both webhook paths share this port.
-3. Set the required Discord, Calagopus, Minecraft, bridge, and GitHub credentials in the egg variables. The full descriptions are in [README.md](../../README.md#configuration). Secret fields are hidden in the panel.
+3. Configure runtime `data/config.yaml` and `data/server.yaml`. Put the Discord token, optional CalagoAPI credentials, bot container ID, webhook secrets, and development guild IDs in `config.yaml`. In `server.yaml`, set `calagoapi-enabled: true` and `server-id` for panel-managed servers; set it to `false` and provide HungerBridge credentials for HungerBridgePy-only servers. Keep both runtime files private. See the [configuration reference](../../README.md#configuration) for full examples.
 4. Configure public TLS/reverse-proxy routes to the allocated container port:
    - GitHub: `POST /github/webhook`.
    - HungerBridge: `POST /webhook`, including the `X-Webhook-Token` header.
-5. In GitHub, configure the organization or repository webhook with the public GitHub URL and `GITHUB_WEBHOOK_SECRET`. Select the event categories the bot supports.
+5. In GitHub, configure the organization or repository webhook with the public GitHub URL and the `webhook-secrets.github` value. Select the event categories the bot supports.
 6. Start the server. After startup, `/github link` and `/github route` configure Discord destinations.
 
 GitHub and HungerBridge use separate URL paths on the same HTTP listener and port.

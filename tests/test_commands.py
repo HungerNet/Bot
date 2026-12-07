@@ -16,6 +16,7 @@ def testRegistersPublicAndDynamicServerCommandGroups():
         description='Survival Multiplayer Server',
         name='smp',
         bot_id='smp',
+        calagoapi_enabled=True,
         oxide_id='smp',
         display_name='SMP',
         minecraft_server=False,
@@ -23,13 +24,16 @@ def testRegistersPublicAndDynamicServerCommandGroups():
     dev = SimpleNamespace(
         description='Development Server',
         name='dev',
+        bot_id='dev',
+        calagoapi_enabled=False,
+        oxide_id=None,
         display_name='Dev',
         minecraft_server=False,
     )
     bot.settings = SimpleNamespace(servers=[smp, dev])
     bot.servers = {'smp': object(), 'dev': object()}
+    bot.bot_server = object()
     registerCommands(bot)
-
     names = {command.name for command in bot.tree.get_commands()}
 
     assert {'github', 'settings', 'permissions', 'restart', 'post', 'ping', 'help', 'smp', 'dev'} <= names
@@ -43,6 +47,23 @@ def testRegistersPublicAndDynamicServerCommandGroups():
     smp = bot.tree.get_command('smp')
     smp_oxide = next(command for command in smp.commands if command.name == 'oxide')
     assert {'channel', 'clear'} <= {command.name for command in smp_oxide.commands}
+    assert 'power' in {command.name for command in smp.commands}
+
+    dev = bot.tree.get_command('dev')
+    assert 'power' not in {command.name for command in dev.commands}
+    dev_admin = next(command for command in dev.commands if command.name == 'admin')
+    assert 'run' in {command.name for command in dev_admin.commands}
+
+
+def testRestartCommandIsOmittedWithoutBotPanelServer():
+    bot = commands.Bot(command_prefix='!', intents=discord.Intents.none())
+    bot.settings = SimpleNamespace(servers=[])
+    bot.servers = {}
+    bot.bot_server = None
+
+    registerCommands(bot)
+
+    assert bot.tree.get_command('restart') is None
 
 
 def testPostPassesConfiguredAllowedMentions(tmp_path):

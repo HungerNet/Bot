@@ -1,34 +1,12 @@
-bot-server-id: CHANGE_ME
+calagoapi:
+  panel-url: https://panel.example.com
+  panel-api-key: CHANGE_ME
 
-servers:
-  - bot-id: server
-    display-name: Server
-    description: My Generic Server
-    server-id: CHANGE_ME
-    minecraft-server: false
+bot:
+  server-id: CHANGE_ME # the server id of the calagopus container running the bot
+  bot-token: CHANGE_ME
+  development-guild-ids: []
 
-  - bot-id: smp
-    display-name: SMP
-    description: My SMP
-    server-id: CHANGE_ME
-    oxide-id: smp
-    minecraft-server:
-      server-ip: mc.smp.com
-      server-port: 25565
-      hungerbridge:
-        url: https://api.smp.com
-        token-id: CHANGE_ME
-        token-secret: CHANGE_ME
-
-  - bot-id: creative
-    display-name: Creative
-    description: My Creative Server
-    server-id: CHANGE_ME
-    oxide-id: creative
-    minecraft-server:
-      server-ip: mc.creative.com
-      server-port: 25565
-      hungerbridge:
-        url: https://api.creative.com
-        token-id: CHANGE_ME
-        token-secret: CHANGE_ME
+webhook-secrets:
+  hungercore: CHANGE_ME # webhook powered by hungercore, used by oxide
+  github: CHANGE_ME # webhook used by github

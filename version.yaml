@@ -1,6 +1,6 @@
 run: true
 version: '1.0-alpha.26'
 description: |
-  - Improved server configuration to be more consistent and coherent
-  - Improved integration with Oxide
-  - Webhook now recieves requests from Oxide's `AsyncWebhookClient`
+  - Updated config to be more coherent
+  - Now supports HungerBridge-only mode
+  - Moved some server variables into `config.yaml`

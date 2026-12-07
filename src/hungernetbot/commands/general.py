@@ -24,17 +24,20 @@ def registerGeneralCommands(bot):
         github_icon = res(':git_branch:')
         settings_icon = res(':settings_red:')
         posts_icon = res(':hungernet:')
-        server_names = [
-            server.name
-            for server in getattr(getattr(bot, 'settings', None), 'servers', [])
-        ]
-        server_commands = ', '.join(
-            f'`/{name} status`, `/{name} players`, `/{name} power`'
-            for name in server_names
-        )
+        server_commands = []
+        for server in getattr(getattr(bot, 'settings', None), 'servers', []):
+            server_commands.append(f'`/{server.name} status`')
+            if server.minecraft_server:
+                server_commands.extend([
+                    f'`/{server.name} players`',
+                    f'`/{server.name} statistics`',
+                    f'`/{server.name} admin run`',
+                ])
+            if server.calagoapi_enabled:
+                server_commands.append(f'`/{server.name} power`')
         embed.add_field(
             name=f'{server_icon} Servers',
-            value=server_commands or 'No servers configured.',
+            value=', '.join(server_commands) or 'No servers configured.',
             inline=False,
         )
         embed.add_field(

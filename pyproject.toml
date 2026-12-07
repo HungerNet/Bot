@@ -27,6 +27,7 @@ dependencies = [
     "hungercore>=1.0.dev4",
     "calagoapi",
     "calagoapi-minecraft",
+    "hungerbridge",
     "mapres",
     "aiosqlite",
     "fastapi",
