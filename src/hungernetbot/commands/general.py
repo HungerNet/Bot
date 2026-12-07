@@ -7,15 +7,15 @@ from ..embeds import brandedEmbed
 
 def registerGeneralCommands(bot):
     @bot.tree.command(name='ping', description='Check whether the bot is responding.')
-    async def ping(interaction: discord.Interaction):
+    async def ping(interaction: discord.Interaction, ephemeral: bool = True):
         latency = round(bot.latency * 1000)
         await interaction.response.send_message(
             embed=brandedEmbed(':wave: Pong', {'Latency': f'{latency} ms'}),
-            ephemeral=True,
+            ephemeral=ephemeral,
         )
 
     @bot.tree.command(name='help', description='Show the bot command overview.')
-    async def helpCommand(interaction: discord.Interaction):
+    async def helpCommand(interaction: discord.Interaction, ephemeral: bool = True):
         embed = brandedEmbed(
             'HungerNet Bot',
             description='Server management, GitHub activity, and configurable posts.',
@@ -53,4 +53,4 @@ def registerGeneralCommands(bot):
             value='`/post <name>` sends a configured `.md` or `.yaml` post to this channel.',
             inline=False,
         )
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await interaction.response.send_message(embed=embed, ephemeral=ephemeral)

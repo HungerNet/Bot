@@ -11,37 +11,38 @@ async def _authorized(interaction, bot, permission_node):
     return bot.permissions.allows(interaction, permission_node)
 
 
-async def _deny(interaction):
+async def _deny(interaction, ephemeral=True):
     await interaction.followup.send(
         embed=brandedEmbed(':ban: Access denied', {'Reason': 'You do not have permission to use this command.'}),
-        ephemeral=True,
+        ephemeral=ephemeral,
     )
 
 
 class PowerControlView(discord.ui.View):
-    def __init__(self, bot, server, display_name, permission_node):
+    def __init__(self, bot, server, display_name, permission_node, ephemeral=True):
         super().__init__(timeout=30)
         self.bot = bot
         self.server = server
         self.display_name = display_name
         self.permission_node = permission_node
+        self.ephemeral = ephemeral
 
     async def perform(self, interaction, action):
-        await interaction.response.defer(ephemeral=True, thinking=True)
+        await interaction.response.defer(ephemeral=self.ephemeral, thinking=True)
         if not await _authorized(interaction, self.bot, self.permission_node):
-            await _deny(interaction)
+            await _deny(interaction, self.ephemeral)
             return
         try:
             await asyncio.to_thread(self.server.powerAction, action)
         except Exception as exc:
             await interaction.followup.send(
                 embed=brandedEmbed(':circle_alert: Power action failed', {'Error': truncate(exc, 1000)}),
-                ephemeral=True,
+                ephemeral=self.ephemeral,
             )
             return
         await interaction.followup.send(
             embed=brandedEmbed(':check: Power action sent', {'Server': self.display_name, 'Action': action.title()}),
-            ephemeral=True,
+            ephemeral=self.ephemeral,
         )
 
     @discord.ui.button(label='Start', emoji=res(':start:'))
@@ -123,10 +124,10 @@ def _register_server_group(bot, server_config, server):
         app_commands.Choice(name='Stop', value='stop'),
         app_commands.Choice(name='Terminate', value='kill'),
     ])
-    async def power(interaction: discord.Interaction, action: app_commands.Choice[str] = None):
-        await interaction.response.defer(thinking=True, ephemeral=True)
+    async def power(interaction: discord.Interaction, action: app_commands.Choice[str] = None, ephemeral: bool = True):
+        await interaction.response.defer(thinking=True, ephemeral=ephemeral)
         if not await _authorized(interaction, bot, power_permission):
-            await _deny(interaction)
+            await _deny(interaction, ephemeral)
             return
         if action is None:
             try:
@@ -136,8 +137,8 @@ def _register_server_group(bot, server_config, server):
                 status = f'Unavailable: {truncate(exc, 700)}'
             await interaction.followup.send(
                 embed=brandedEmbed(f':circle_power_yellow: {display_name} power', {'Status': status}),
-                view=PowerControlView(bot, server, display_name, power_permission),
-                ephemeral=True,
+                view=PowerControlView(bot, server, display_name, power_permission, ephemeral),
+                ephemeral=ephemeral,
             )
             return
         try:
@@ -145,22 +146,22 @@ def _register_server_group(bot, server_config, server):
         except Exception as exc:
             await interaction.followup.send(
                 embed=brandedEmbed(':circle_alert: Power action failed', {'Error': truncate(exc, 1000)}),
-                ephemeral=True,
+                ephemeral=ephemeral,
             )
             return
         await interaction.followup.send(
             embed=brandedEmbed(':check: Power action sent', {'Server': display_name, 'Action': action.name}),
-            ephemeral=True,
+            ephemeral=ephemeral,
         )
 
     admin_group = app_commands.Group(name='admin', description=f'Staff controls for {display_name}.')
 
     @admin_group.command(name='run', description=f'Run a console command on {display_name}.')
     @app_commands.describe(command='Console command to run')
-    async def runCommand(interaction: discord.Interaction, command: str):
-        await interaction.response.defer(thinking=True, ephemeral=True)
+    async def runCommand(interaction: discord.Interaction, command: str, ephemeral: bool = True):
+        await interaction.response.defer(thinking=True, ephemeral=ephemeral)
         if not await _authorized(interaction, bot, f'{server_config.name}.admin.run'):
-            await _deny(interaction)
+            await _deny(interaction, ephemeral)
             return
         try:
             output = await asyncio.to_thread(server.sendCommand, command, show_console=False)
@@ -171,15 +172,15 @@ def _register_server_group(bot, server_config, server):
                 ':terminal_blue: Console command',
                 {'Server': display_name, 'Command': f'`{truncate(command, 900)}`', 'Output': f'```\n{truncate(output or "No output", 900)}```'},
             ),
-            ephemeral=True,
+            ephemeral=ephemeral,
         )
 
     if server_config.minecraft_server:
         @admin_group.command(name='statistics', description=f'Show statistics for {display_name}.')
-        async def statistics(interaction: discord.Interaction):
-            await interaction.response.defer(thinking=True, ephemeral=True)
+        async def statistics(interaction: discord.Interaction, ephemeral: bool = True):
+            await interaction.response.defer(thinking=True, ephemeral=ephemeral)
             if not await _authorized(interaction, bot, f'{server_config.name}.admin.statistics'):
-                await _deny(interaction)
+                await _deny(interaction, ephemeral)
                 return
 
             def readStatistics():
@@ -200,7 +201,7 @@ def _register_server_group(bot, server_config, server):
             except Exception as exc:
                 await interaction.followup.send(
                     embed=brandedEmbed(':circle_alert: Statistics unavailable', {'Error': truncate(exc, 1000)}),
-                    ephemeral=True,
+                    ephemeral=ephemeral,
                 )
                 return
 
@@ -217,7 +218,7 @@ def _register_server_group(bot, server_config, server):
                         'TPS (1m)': str(stats['TPS']),
                     },
                 ),
-                ephemeral=True,
+                ephemeral=ephemeral,
             )
 
     group.add_command(admin_group)

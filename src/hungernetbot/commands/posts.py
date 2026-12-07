@@ -9,20 +9,20 @@ def registerPostCommand(bot):
     @bot.tree.command(name='post', description='Publish a configured Markdown or YAML post here.')
     @app_commands.describe(name='Post file name, optionally ending in .md or .yaml')
     @app_commands.guild_only()
-    async def post(interaction: discord.Interaction, name: str):
+    async def post(interaction: discord.Interaction, name: str, ephemeral: bool = True):
         try:
             definition = loadPost(name, bot.settings.posts_directory)
         except (FileNotFoundError, ValueError) as exc:
             await interaction.response.send_message(
                 embed=brandedEmbed(':circle_alert: Post not sent', {'Reason': str(exc)}),
-                ephemeral=True,
+                ephemeral=ephemeral,
             )
             return
 
         if not isinstance(interaction.channel, discord.abc.Messageable):
             await interaction.response.send_message(
                 embed=brandedEmbed(':circle_alert: Post not sent', {'Reason': 'This channel cannot receive messages.'}),
-                ephemeral=True,
+                ephemeral=ephemeral,
             )
             return
 
@@ -46,24 +46,24 @@ def registerPostCommand(bot):
         if not kwargs:
             await interaction.response.send_message(
                 embed=brandedEmbed(':circle_alert: Post not sent', {'Reason': 'The post definition has no message content.'}),
-                ephemeral=True,
+                ephemeral=ephemeral,
             )
             return
         if definition.allowed_mentions is not None:
             kwargs['allowed_mentions'] = definition.allowed_mentions
 
-        await interaction.response.defer(ephemeral=True, thinking=True)
+        await interaction.response.defer(ephemeral=ephemeral, thinking=True)
         try:
             await interaction.channel.send(**kwargs)
         except (discord.Forbidden, discord.HTTPException) as exc:
             await interaction.followup.send(
                 embed=brandedEmbed(':circle_alert: Post not sent', {'Reason': str(exc)}),
-                ephemeral=True,
+                ephemeral=ephemeral,
             )
         else:
             await interaction.followup.send(
                 embed=brandedEmbed(':check: Post sent', {'File': name}),
-                ephemeral=True,
+                ephemeral=ephemeral,
             )
         finally:
             for file in definition.attachments:

@@ -82,11 +82,11 @@ def registerGithubCommands(bot):
     @group.command(name='link', description='Link a GitHub repository to this server.')
     @app_commands.describe(repository='owner/name or a GitHub URL', channel='Default event channel')
     @app_commands.guild_only()
-    async def link(interaction: discord.Interaction, repository: str, channel: discord.TextChannel = None):
+    async def link(interaction: discord.Interaction, repository: str, channel: discord.TextChannel = None, ephemeral: bool = True):
         try:
             owner, name = parseRepository(repository)
         except ValueError as exc:
-            await interaction.response.send_message(str(exc), ephemeral=True)
+            await interaction.response.send_message(str(exc), ephemeral=ephemeral)
             return
         target = channel or interaction.channel
         channel_id = target.id if isinstance(target, discord.TextChannel) else None
@@ -94,33 +94,33 @@ def registerGithubCommands(bot):
         destination = target.mention if target else 'no default channel'
         await interaction.response.send_message(
             embed=brandedEmbed(':user_plus: Repository linked', {'Repository': f'`{owner}/{name}`', 'Channel': destination}),
-            ephemeral=True,
+            ephemeral=ephemeral,
         )
 
     @group.command(name='unlink', description='Unlink a repository from this server.')
     @app_commands.describe(repository='owner/name or a GitHub URL')
     @app_commands.guild_only()
-    async def unlink(interaction: discord.Interaction, repository: str):
+    async def unlink(interaction: discord.Interaction, repository: str, ephemeral: bool = True):
         try:
             owner, name = parseRepository(repository)
         except ValueError as exc:
-            await interaction.response.send_message(str(exc), ephemeral=True)
+            await interaction.response.send_message(str(exc), ephemeral=ephemeral)
             return
         removed = await bot.database.unlinkRepo(interaction.guild_id, owner, name)
         label = ':trash: Repository unlinked' if removed else ':circle_question_red: Repository was not linked'
         await interaction.response.send_message(
             embed=brandedEmbed(label, {'Repository': f'`{owner}/{name}`'}),
-            ephemeral=True,
+            ephemeral=ephemeral,
         )
 
     @group.command(name='list', description='List repositories linked to this server.')
     @app_commands.guild_only()
-    async def listRepositories(interaction: discord.Interaction):
+    async def listRepositories(interaction: discord.Interaction, ephemeral: bool = True):
         repositories = await bot.database.listRepos(interaction.guild_id)
         if not repositories:
             await interaction.response.send_message(
                 embed=brandedEmbed(':file_question_yellow: No repositories linked', {'Next step': 'Use `/github link` to add one.'}),
-                ephemeral=True,
+                ephemeral=ephemeral,
             )
             return
         lines = []
@@ -129,11 +129,11 @@ def registerGithubCommands(bot):
             lines.append(f'• `{repo.fullName}` → {channel_text}')
         embed = brandedEmbed(':git_branch: Linked repositories', description=truncate('\n'.join(lines), 4000))
         embed.set_footer(text=f'{len(repositories)} linked')
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await interaction.response.send_message(embed=embed, ephemeral=ephemeral)
 
     @group.command(name='category', description='Select GitHub event categories and release channels for this server.')
     @app_commands.guild_only()
-    async def category(interaction: discord.Interaction):
+    async def category(interaction: discord.Interaction, ephemeral: bool = True):
         selected_categories = {
             category
             for category in EVENT_CATEGORIES
@@ -151,7 +151,7 @@ def registerGithubCommands(bot):
                 selected_categories,
                 selected_channels,
             ),
-            ephemeral=True,
+            ephemeral=ephemeral,
         )
 
     @group.command(name='route', description='Route one GitHub event category to a channel.')
@@ -163,11 +163,12 @@ def registerGithubCommands(bot):
         repository: str,
         category: app_commands.Choice[str],
         channel: discord.TextChannel,
+        ephemeral: bool = True,
     ):
         try:
             owner, name = parseRepository(repository)
         except ValueError as exc:
-            await interaction.response.send_message(str(exc), ephemeral=True)
+            await interaction.response.send_message(str(exc), ephemeral=ephemeral)
             return
         await bot.database.setChannelRoute(
             interaction.guild_id,
@@ -181,7 +182,7 @@ def registerGithubCommands(bot):
                 ':schedule_check: Route updated',
                 {'Repository': f'`{owner}/{name}`', 'Category': category.value, 'Channel': channel.mention},
             ),
-            ephemeral=True,
+            ephemeral=ephemeral,
         )
 
     bot.tree.add_command(group)

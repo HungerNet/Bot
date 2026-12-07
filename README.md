@@ -76,6 +76,7 @@ For Calagopus, allocate one `SERVER_PORT`. Both webhook routes share it: `/githu
 - `/post <name>` publishes a configured `.md` or `.yaml` file to the channel where it is invoked and uses the `post` node.
 - `/permissions check` lets the server owner or a Discord Administrator check whether a member can use a command. Enter paths such as `/smp players` or `smp.players`.
 - `/ping` and `/help` provide bot status and command guidance.
+- Commands that were previously ephemeral accept `ephemeral: false` to make their response public. The default remains `ephemeral: true`.
 
 The shared webhook server handles GitHub at `/github/webhook` and HungerBridge at `/webhook`. Configure the GitHub URL and `GITHUB_WEBHOOK_SECRET` in each organization or repository webhook; HungerBridge requests use the `X-Webhook-Token` header.
 

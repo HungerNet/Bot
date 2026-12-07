@@ -29,14 +29,14 @@ def registerPermissionCommands(bot):
         command='Slash command, such as /smp players',
     )
     @app_commands.guild_only()
-    async def check(interaction: discord.Interaction, member: discord.Member, command: str):
+    async def check(interaction: discord.Interaction, member: discord.Member, command: str, ephemeral: bool = True):
         if (
             interaction.user.id != interaction.guild.owner_id
             and not interaction.user.guild_permissions.administrator
         ):
             await interaction.response.send_message(
                 'Only the server owner or a Discord Administrator can check another member’s permissions.',
-                ephemeral=True,
+                ephemeral=ephemeral,
             )
             return
 
@@ -51,7 +51,7 @@ def registerPermissionCommands(bot):
                     'Command not found',
                     {'Command': command, 'Example': '/smp players'},
                 ),
-                ephemeral=True,
+                ephemeral=ephemeral,
             )
             return
 
@@ -68,7 +68,7 @@ def registerPermissionCommands(bot):
                     'Can use': 'Yes' if allowed else 'No',
                 },
             ),
-            ephemeral=True,
+            ephemeral=ephemeral,
         )
 
     bot.tree.add_command(group)

@@ -72,8 +72,9 @@ def testPostPassesConfiguredAllowedMentions(tmp_path):
         followup=SimpleNamespace(send=AsyncMock()),
     )
 
-    asyncio.run(command.callback(interaction, 'announcement.yaml'))
+    asyncio.run(command.callback(interaction, 'announcement.yaml', False))
 
+    interaction.response.defer.assert_awaited_once_with(ephemeral=False, thinking=True)
     allowed_mentions = channel.messages[0]['allowed_mentions']
     assert allowed_mentions.everyone is False
     assert allowed_mentions.users is False
@@ -104,13 +105,15 @@ def testPermissionCheckEvaluatesTargetMemberForNestedCommand():
         response=SimpleNamespace(send_message=AsyncMock()),
     )
 
-    asyncio.run(check.callback(interaction, member, '/smp players'))
+    asyncio.run(check.callback(interaction, member, '/smp players', False))
 
     checked_interaction = bot.permissions.allows.call_args.args[0]
     assert checked_interaction.guild is guild
     assert checked_interaction.user is member
     assert bot.permissions.allows.call_args.args[1] == 'smp.players'
-    embed = interaction.response.send_message.call_args.kwargs['embed']
+    kwargs = interaction.response.send_message.call_args.kwargs
+    assert kwargs['ephemeral'] is False
+    embed = kwargs['embed']
     assert embed.fields[-1].value == 'Yes'
 
 
@@ -128,10 +131,10 @@ def testPermissionCheckRejectsNonAdminRequester():
         response=SimpleNamespace(send_message=AsyncMock()),
     )
 
-    asyncio.run(check.callback(interaction, SimpleNamespace(), 'smp.players'))
+    asyncio.run(check.callback(interaction, SimpleNamespace(), 'smp.players', False))
 
     bot.permissions.allows.assert_not_called()
-    interaction.response.send_message.assert_awaited_once()
+    assert interaction.response.send_message.call_args.kwargs['ephemeral'] is False
 
 
 def testRestartCommandRequiresAdministrator():
@@ -144,11 +147,11 @@ def testRestartCommandRequiresAdministrator():
         response=SimpleNamespace(send_message=AsyncMock()),
     )
 
-    asyncio.run(command.callback(interaction))
+    asyncio.run(command.callback(interaction, False))
 
     interaction.response.send_message.assert_awaited_once_with(
         'Discord Administrator permission is required to restart the bot.',
-        ephemeral=True,
+        ephemeral=False,
     )
 
 
@@ -165,8 +168,8 @@ def testRestartCommandRequiresExplicitConfirmation():
         response=SimpleNamespace(send_message=AsyncMock()),
     )
 
-    asyncio.run(command.callback(interaction))
+    asyncio.run(command.callback(interaction, False))
 
     kwargs = interaction.response.send_message.call_args.kwargs
-    assert kwargs['ephemeral'] is True
+    assert kwargs['ephemeral'] is False
     assert isinstance(kwargs['view'], RestartConfirmationView)

@@ -11,22 +11,23 @@ logger = logging.getLogger(__name__)
 
 
 class RestartConfirmationView(discord.ui.View):
-    def __init__(self, bot, requester_id):
+    def __init__(self, bot, requester_id, ephemeral=True):
         super().__init__(timeout=45)
         self.bot = bot
         self.requester_id = requester_id
+        self.ephemeral = ephemeral
 
     async def interaction_check(self, interaction):
         if interaction.user.id != self.requester_id:
             await interaction.response.send_message(
                 'Only the administrator who requested this restart can confirm it.',
-                ephemeral=True,
+                ephemeral=self.ephemeral,
             )
             return False
         if not interaction.user.guild_permissions.administrator:
             await interaction.response.send_message(
                 'Discord Administrator permission is required to restart the bot.',
-                ephemeral=True,
+                ephemeral=self.ephemeral,
             )
             return False
         return True
@@ -61,7 +62,7 @@ class RestartConfirmationView(discord.ui.View):
             try:
                 await interaction.followup.send(
                     embed=brandedEmbed(':circle_alert: Restart failed', {'Error': truncate(exc, 1000)}),
-                    ephemeral=True,
+                    ephemeral=self.ephemeral,
                 )
             except discord.HTTPException:
                 logger.warning('Could not report the failed restart request to Discord.')
@@ -70,18 +71,18 @@ class RestartConfirmationView(discord.ui.View):
 def registerRestartCommand(bot):
     @bot.tree.command(name='restart', description='Restart the HungerNet Bot container.')
     @app_commands.guild_only()
-    async def restart(interaction: discord.Interaction):
+    async def restart(interaction: discord.Interaction, ephemeral: bool = True):
         if not interaction.user.guild_permissions.administrator:
             await interaction.response.send_message(
                 'Discord Administrator permission is required to restart the bot.',
-                ephemeral=True,
+                ephemeral=ephemeral,
             )
             return
 
         if bot.bot_server is None:
             await interaction.response.send_message(
                 'Restart is not configured. Set `bot-server-id` in `config.yaml` and restart the bot.',
-                ephemeral=True,
+                ephemeral=ephemeral,
             )
             return
 
@@ -90,6 +91,6 @@ def registerRestartCommand(bot):
                 'Restart HungerNet Bot?',
                 {'Impact': 'The bot will briefly disconnect from every Discord server it serves.'},
             ),
-            view=RestartConfirmationView(bot, interaction.user.id),
-            ephemeral=True,
+            view=RestartConfirmationView(bot, interaction.user.id, ephemeral),
+            ephemeral=ephemeral,
         )
