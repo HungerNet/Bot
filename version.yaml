@@ -1,4 +1,4 @@
 run: true
-version: '1.0-alpha.24'
+version: '1.0-alpha.25'
 description: |
   Added ephemeral parameter to some commands
