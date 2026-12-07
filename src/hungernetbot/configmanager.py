@@ -34,12 +34,17 @@ class ServerConfigManager:
             if not isinstance(entry, dict):
                 raise ValueError(f'{label} must be a mapping')
 
-            name = entry.get('name')
+            name = entry.get('bot-id')
             if not isinstance(name, str) or not re.fullmatch(r'[a-z0-9_-]{1,32}', name):
-                raise ValueError(f'{label}.name must be a 1-32 character lowercase Discord command name')
+                raise ValueError(f'{label}.bot-id must be a 1-32 character lowercase Discord command name')
             if name in names or name in reserved_names:
                 raise ValueError(f'{label}.name is duplicated or conflicts with an existing command: {name}')
             names.add(name)
+
+            oxide_id = entry.get('oxide-id')
+            if oxide_id is not None:
+                if not isinstance(oxide_id, str) or not re.fullmatch(r'[a-z0-9_-]{1,32}', oxide_id):
+                    raise ValueError(f'{label}.oxide-id must be a 1-32 character lowercase Oxide server ID')
 
             server_id = entry.get('server-id')
             if not isinstance(server_id, str) or not server_id.strip():
@@ -99,6 +104,8 @@ class ServerConfigManager:
 
             servers.append(ServerSettings(
                 name=name,
+                bot_id=name,
+                oxide_id=oxide_id,
                 description=description,
                 server_id=server_id,
                 display_name=display_name,

@@ -12,10 +12,16 @@ CREATE TABLE IF NOT EXISTS guilds (
     default_channel_id INTEGER
 );
 
+CREATE TABLE IF NOT EXISTS guild_server_oxide_channels (
+    guild_id INTEGER NOT NULL,
+    bot_id TEXT NOT NULL,
+    channel_id INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, bot_id)
+);
+
 CREATE TABLE IF NOT EXISTS guild_settings (
     guild_id INTEGER PRIMARY KEY,
     notification_channel_id INTEGER,
-    oxide_channel_id INTEGER,
     owner_user_id INTEGER
 );
 
@@ -70,7 +76,6 @@ class LinkedRepo:
 class GuildSettings:
     guild_id: int
     notification_channel_id: int = None
-    oxide_channel_id: int = None
     owner_user_id: int = None
 
 
@@ -86,14 +91,6 @@ class Database:
         await self.connection.executescript(_SCHEMA)
         async with self.connection.execute('PRAGMA table_info(guild_settings)') as cursor:
             columns = {row['name'] for row in await cursor.fetchall()}
-        if 'oxide_channel_id' not in columns:
-            await self.connection.execute(
-                'ALTER TABLE guild_settings ADD COLUMN oxide_channel_id INTEGER'
-            )
-            await self.connection.execute(
-                'UPDATE guild_settings SET oxide_channel_id = notification_channel_id '
-                'WHERE notification_channel_id IS NOT NULL'
-            )
         await self.connection.commit()
 
     async def close(self):
@@ -161,7 +158,7 @@ class Database:
 
     async def getGuildSettings(self, guild_id):
         async with self._conn().execute(
-            'SELECT guild_id, notification_channel_id, oxide_channel_id, owner_user_id '
+            'SELECT guild_id, notification_channel_id, owner_user_id '
             'FROM guild_settings WHERE guild_id = ?',
             (guild_id,),
         ) as cursor:
@@ -170,9 +167,9 @@ class Database:
 
     async def listGuildSettings(self):
         async with self._conn().execute(
-            'SELECT guild_id, notification_channel_id, oxide_channel_id, owner_user_id '
+            'SELECT guild_id, notification_channel_id, owner_user_id '
             'FROM guild_settings '
-            'WHERE notification_channel_id IS NOT NULL OR oxide_channel_id IS NOT NULL'
+            'WHERE notification_channel_id IS NOT NULL'
         ) as cursor:
             rows = await cursor.fetchall()
         return [GuildSettings(**dict(row)) for row in rows]
@@ -180,7 +177,6 @@ class Database:
     async def setGuildSetting(self, guild_id, setting, value):
         columns = {
             'notification_channel_id': 'notification_channel_id',
-            'oxide_channel_id': 'oxide_channel_id',
             'owner_user_id': 'owner_user_id',
         }
         column = columns.get(setting)
@@ -192,6 +188,37 @@ class Database:
             (guild_id, value),
         )
         await self._conn().commit()
+
+    async def setServerOxideChannel(self, guild_id, bot_id, channel_id):
+        await self._conn().execute(
+            'INSERT INTO guild_server_oxide_channels (guild_id, bot_id, channel_id) '
+            'VALUES (?, ?, ?) '
+            'ON CONFLICT(guild_id, bot_id) DO UPDATE SET channel_id = excluded.channel_id',
+            (guild_id, bot_id.lower(), channel_id),
+        )
+        await self._conn().commit()
+
+    async def clearServerOxideChannel(self, guild_id, bot_id):
+        await self._conn().execute(
+            'DELETE FROM guild_server_oxide_channels WHERE guild_id = ? AND bot_id = ?',
+            (guild_id, bot_id.lower()),
+        )
+        await self._conn().commit()
+
+    async def getServerOxideChannel(self, guild_id, bot_id):
+        async with self._conn().execute(
+            'SELECT channel_id FROM guild_server_oxide_channels WHERE guild_id = ? AND bot_id = ?',
+            (guild_id, bot_id.lower()),
+        ) as cursor:
+            row = await cursor.fetchone()
+        return row['channel_id'] if row else None
+
+    async def listServerOxideChannels(self, bot_id):
+        async with self._conn().execute(
+            'SELECT guild_id, channel_id FROM guild_server_oxide_channels WHERE bot_id = ?',
+            (bot_id.lower(),),
+        ) as cursor:
+            return [dict(row) for row in await cursor.fetchall()]
 
     async def setChannelRoute(self, guild_id, owner, name, event_type, channel_id):
         if event_type not in EVENT_CATEGORIES:

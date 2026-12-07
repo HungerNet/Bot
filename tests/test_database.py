@@ -39,29 +39,25 @@ def testGuildSettingsAreIsolatedAndOptional(tmp_path):
         first = await database.getGuildSettings(10)
         second = await database.getGuildSettings(20)
         assert first.notification_channel_id is None
-        assert first.oxide_channel_id is None
         assert first.owner_user_id is None
 
         with pytest.raises(ValueError, match='Unknown guild setting'):
             await database.setGuildSetting(10, 'staff_role_id', 100)
         await database.setGuildSetting(10, 'notification_channel_id', 200)
-        await database.setGuildSetting(10, 'oxide_channel_id', 201)
         await database.setGuildSetting(10, 'owner_user_id', 300)
         configured = await database.getGuildSettings(10)
         assert configured.notification_channel_id == 200
-        assert configured.oxide_channel_id == 201
         assert configured.owner_user_id == 300
         assert [settings.guild_id for settings in await database.listGuildSettings()] == [10]
 
         await database.setGuildSetting(10, 'notification_channel_id', None)
-        await database.setGuildSetting(10, 'oxide_channel_id', None)
         assert await database.listGuildSettings() == []
         await database.close()
 
     asyncio.run(verify())
 
 
-def testExistingNotificationChannelMigratesToOxideChannel(tmp_path):
+def testExistingNotificationChannelStillLoads(tmp_path):
     async def verify():
         path = tmp_path / 'legacy.sqlite3'
         connection = await aiosqlite.connect(path)
@@ -80,7 +76,30 @@ def testExistingNotificationChannelMigratesToOxideChannel(tmp_path):
         await database.connect()
         settings = await database.getGuildSettings(10)
         assert settings.notification_channel_id == 200
-        assert settings.oxide_channel_id == 200
+        await database.close()
+
+    asyncio.run(verify())
+
+
+def testServerOxideChannelsAreStoredPerGuildAndServer(tmp_path):
+    async def verify():
+        database = Database(tmp_path / 'oxide.sqlite3')
+        await database.connect()
+
+        assert await database.getServerOxideChannel(10, 'smp') is None
+        await database.setServerOxideChannel(10, 'smp', 200)
+        await database.setServerOxideChannel(10, 'dev', 201)
+        await database.setServerOxideChannel(20, 'smp', 202)
+
+        assert await database.getServerOxideChannel(10, 'smp') == 200
+        assert await database.getServerOxideChannel(10, 'dev') == 201
+        assert await database.listServerOxideChannels('smp') == [
+            {'guild_id': 10, 'channel_id': 200},
+            {'guild_id': 20, 'channel_id': 202},
+        ]
+
+        await database.clearServerOxideChannel(10, 'smp')
+        assert await database.getServerOxideChannel(10, 'smp') is None
         await database.close()
 
     asyncio.run(verify())

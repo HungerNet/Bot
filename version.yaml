@@ -1,4 +1,6 @@
 run: true
 version: '1.0-alpha.25'
 description: |
-  Added ephemeral parameter to some commands
+  - Improved server configuration to be more consistent and coherent
+  - Improved integration with Oxide
+  - Webhook now recieves requests from Oxide's `AsyncWebhookClient`

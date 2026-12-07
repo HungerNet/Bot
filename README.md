@@ -51,7 +51,8 @@ Command nodes use the slash-command path directly; dots separate nested commands
 
 ```yaml
 servers:
-  - name: smp
+  - bot-id: smp
+    oxide-id: smp
     description: Survival Multiplayer Server
     display-name: SMP
     calagopus:
@@ -68,8 +69,8 @@ For Calagopus, allocate one `SERVER_PORT`. Both webhook routes share it: `/githu
 
 ## Commands
 
-- `/settings show`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. `/oxide channel` sets the destination for Oxide notifications. Access is controlled by `data/permissions.yaml`.
-- Settings are independent per Discord server. Without a notification channel, the bot skips its ready notification; without an Oxide channel, it skips Oxide notifications. The alert owner is only mentioned in critical alerts and does not bypass command permissions.
+- `/settings show`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. Use `/bot-id oxide channel` or `/bot-id oxide clear` to configure Oxide notifications for a specific server. Access is controlled by `data/permissions.yaml`.
+- Settings are independent per Discord server. Without a notification channel, the bot skips its ready notification. Oxide channels are configured separately for each server, and the alert owner is only mentioned in critical alerts.
 - Each configured YAML server name becomes a top-level command group, such as `/smp status`, `/smp players`, and `/smp power`.
 - `/smp admin run` and `/smp admin statistics` are controlled by their `smp.admin` permission node.
 - `/github link`, `/github unlink`, `/github list`, and `/github route` manage repository destinations and use their respective `github.*` wildcard or exact nodes.

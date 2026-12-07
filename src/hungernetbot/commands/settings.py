@@ -16,17 +16,11 @@ def registerSettingsCommands(bot):
             if settings.notification_channel_id
             else 'Not configured; notifications will be skipped.'
         )
-        oxide_channel = (
-            f'<#{settings.oxide_channel_id}>'
-            if settings.oxide_channel_id
-            else 'Not configured; Oxide notifications will be skipped.'
-        )
         owner = f'<@{settings.owner_user_id}>' if settings.owner_user_id else 'OWNER'
         embed = brandedEmbed(
             ':settings_red: Server settings',
             {
                 'Bot notification channel': channel,
-                'Oxide notification channel': oxide_channel,
                 'Alert owner': owner,
             },
         )
@@ -60,7 +54,6 @@ def registerSettingsCommands(bot):
     @app_commands.describe(setting='Setting to clear')
     @app_commands.choices(setting=[
         app_commands.Choice(name='Notification channel', value='notification_channel_id'),
-        app_commands.Choice(name='Oxide channel', value='oxide_channel_id'),
         app_commands.Choice(name='Alert owner', value='owner_user_id'),
     ])
     @app_commands.guild_only()

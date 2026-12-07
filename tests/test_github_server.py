@@ -81,7 +81,7 @@ def testHungerbridgeWebhookSharesTheListener():
     assert response.json() == {'status': 'ok'}
 
 
-def testOxideNotificationUsesItsOwnChannelAndResolvesTitleOnce():
+def testOxideNotificationUsesPerServerChannelAndResolvesTitleOnce():
     class CaptureChannel(discord.abc.Messageable):
         def __init__(self):
             self.messages = []
@@ -93,31 +93,35 @@ def testOxideNotificationUsesItsOwnChannelAndResolvesTitleOnce():
             self.messages.append(kwargs)
 
     channel = CaptureChannel()
-    configured = SimpleNamespace(
-        guild_id=10,
-        notification_channel_id=1,
-        oxide_channel_id=2,
-        owner_user_id=None,
-    )
+    configured_server = SimpleNamespace(bot_id='smp', name='smp', display_name='SMP', oxide_id='smp')
+    configured_guild = SimpleNamespace(guild_id=10, owner_user_id=None)
 
     class Database:
-        async def listGuildSettings(self):
-            return [configured]
+        async def listServerOxideChannels(self, bot_id):
+            return [{'guild_id': 10, 'channel_id': 2}] if bot_id == 'smp' else []
+
+        async def getGuildSettings(self, guild_id):
+            return configured_guild
 
     bot = SimpleNamespace(
-        settings=SimpleNamespace(webhook_port=30004, webhook_host='127.0.0.1', bridge_webhook_token='secret'),
+        settings=SimpleNamespace(
+            webhook_port=30004,
+            webhook_host='127.0.0.1',
+            bridge_webhook_token='secret',
+            servers=[configured_server],
+        ),
         database=Database(),
         get_channel=lambda channel_id: channel if channel_id == 2 else None,
     )
     server = createBridgeWebhook(bot)
 
-    asyncio.run(server._eventHandlers['restartactionsent']({'server': 'Test'}))
+    asyncio.run(server._eventHandlers['restartactionsent']({'oxide_id': 'smp', 'server': 'Test'}))
 
     assert len(channel.messages) == 1
     assert channel.messages[0]['embed'].title == f'{EmojiMap.bolt_blue} Restart action sent'
 
 
-def testOxideStartupNotificationUsesNotificationChannel():
+def testOxideStartupNotificationUsesPerServerChannel():
     class CaptureChannel(discord.abc.Messageable):
         def __init__(self):
             self.messages = []
@@ -128,30 +132,32 @@ def testOxideStartupNotificationUsesNotificationChannel():
         async def send(self, **kwargs):
             self.messages.append(kwargs)
 
-    notification_channel = CaptureChannel()
     oxide_channel = CaptureChannel()
-    configured = SimpleNamespace(
-        guild_id=10,
-        notification_channel_id=1,
-        oxide_channel_id=2,
-        owner_user_id=None,
-    )
+    configured_server = SimpleNamespace(bot_id='smp', name='smp', display_name='SMP', oxide_id='smp')
+    configured_guild = SimpleNamespace(guild_id=10, owner_user_id=None)
 
     class Database:
-        async def listGuildSettings(self):
-            return [configured]
+        async def listServerOxideChannels(self, bot_id):
+            return [{'guild_id': 10, 'channel_id': 2}] if bot_id == 'smp' else []
+
+        async def getGuildSettings(self, guild_id):
+            return configured_guild
 
     bot = SimpleNamespace(
-        settings=SimpleNamespace(webhook_port=30004, webhook_host='127.0.0.1', bridge_webhook_token='secret'),
+        settings=SimpleNamespace(
+            webhook_port=30004,
+            webhook_host='127.0.0.1',
+            bridge_webhook_token='secret',
+            servers=[configured_server],
+        ),
         database=Database(),
-        get_channel=lambda channel_id: {1: notification_channel, 2: oxide_channel}.get(channel_id),
+        get_channel=lambda channel_id: {2: oxide_channel}.get(channel_id),
     )
     server = createBridgeWebhook(bot)
 
-    asyncio.run(server._eventHandlers['oxide_started']({'server': 'Test'}))
+    asyncio.run(server._eventHandlers['oxide_started']({'oxide_id': 'smp', 'server': 'Test'}))
 
-    assert len(notification_channel.messages) == 1
-    assert notification_channel.messages[0]['embed'].title == (
+    assert len(oxide_channel.messages) == 1
+    assert oxide_channel.messages[0]['embed'].title == (
         f'{EmojiMap.check} Oxide successfully started and connected to the server!'
     )
-    assert oxide_channel.messages == []

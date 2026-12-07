@@ -42,7 +42,8 @@ def testSettingsLoadMultipleServersFromYaml(monkeypatch, tmp_path):
     config_path.write_text(
       '''bot-server-id: bot-api-id
 servers:
-  - name: smp
+  - bot-id: smp
+    oxide-id: smp
     description: Survival Multiplayer Server
     display-name: SMP
     server-id: smp-id
@@ -53,7 +54,8 @@ servers:
         url: https://smp.example.test
         token-id: root
         token-secret: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-  - name: dev
+  - bot-id: dev
+    oxide-id: dev
     description: Development Server
     display-name: Dev
     server-id: dev-id
@@ -74,6 +76,8 @@ servers:
     assert [server.name for server in settings.servers] == ['smp', 'dev']
     assert settings.servers[0].description == 'Survival Multiplayer Server'
     assert settings.servers[0].server_id == 'smp-id'
+    assert settings.servers[0].bot_id == 'smp'
+    assert settings.servers[0].oxide_id == 'smp'
     assert settings.servers[0].minecraft_server is True
     assert settings.servers[0].server_ip == 'smp.example.test'
     assert settings.servers[1].minecraft_server is False
@@ -85,7 +89,8 @@ def testSettingsRejectInvalidHungerbridgeSecret(monkeypatch, tmp_path):
     data_directory.mkdir()
     (data_directory / 'config.yaml').write_text(
         '''servers:
-  - name: smp
+  - bot-id: smp
+    oxide-id: smp
     server-id: smp-id
     minecraft-server:
       server-ip: smp.example.test

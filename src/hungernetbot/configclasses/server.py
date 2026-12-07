@@ -16,6 +16,8 @@ class ServerConfig:
 @dataclass
 class ServerSettings:
     name: str = ''
+    bot_id: str = ''
+    oxide_id: Optional[str] = None
     description: str = ''
     display_name: Optional[str] = None
     server_id: str = ''

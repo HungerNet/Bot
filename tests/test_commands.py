@@ -15,6 +15,8 @@ def testRegistersPublicAndDynamicServerCommandGroups():
     smp = SimpleNamespace(
         description='Survival Multiplayer Server',
         name='smp',
+        bot_id='smp',
+        oxide_id='smp',
         display_name='SMP',
         minecraft_server=False,
     )
@@ -30,7 +32,7 @@ def testRegistersPublicAndDynamicServerCommandGroups():
 
     names = {command.name for command in bot.tree.get_commands()}
 
-    assert {'github', 'settings', 'oxide', 'permissions', 'restart', 'post', 'ping', 'help', 'smp', 'dev'} <= names
+    assert {'github', 'settings', 'permissions', 'restart', 'post', 'ping', 'help', 'smp', 'dev'} <= names
     assert 'server' not in names
 
     settings = bot.tree.get_command('settings')
@@ -38,8 +40,9 @@ def testRegistersPublicAndDynamicServerCommandGroups():
     assert {'show', 'notification-channel', 'owner', 'clear'} <= settings_names
     assert 'staff-role' not in settings_names
 
-    oxide = bot.tree.get_command('oxide')
-    assert {'channel'} <= {command.name for command in oxide.commands}
+    smp = bot.tree.get_command('smp')
+    smp_oxide = next(command for command in smp.commands if command.name == 'oxide')
+    assert {'channel', 'clear'} <= {command.name for command in smp_oxide.commands}
 
 
 def testPostPassesConfiguredAllowedMentions(tmp_path):

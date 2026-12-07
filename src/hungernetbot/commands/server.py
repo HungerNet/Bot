@@ -221,6 +221,29 @@ def _register_server_group(bot, server_config, server):
                 ephemeral=ephemeral,
             )
 
+    oxide_id = getattr(server_config, 'oxide_id', None)
+    if oxide_id:
+        oxide_group = app_commands.Group(name='oxide', description=f'Oxide notifications for {display_name}.')
+
+        @oxide_group.command(name='channel', description='Set the Oxide notification channel.')
+        @app_commands.describe(channel='Text channel for Oxide notifications')
+        async def oxideChannel(interaction: discord.Interaction, channel: discord.TextChannel, ephemeral: bool = True):
+            await bot.database.setServerOxideChannel(interaction.guild_id, getattr(server_config, 'bot_id', server_config.name), channel.id)
+            await interaction.response.send_message(
+                embed=brandedEmbed(':check: Oxide notification channel updated', {'Server': display_name, 'Channel': channel.mention}),
+                ephemeral=ephemeral,
+            )
+
+        @oxide_group.command(name='clear', description='Clear the Oxide notification channel.')
+        async def clearOxideChannel(interaction: discord.Interaction, ephemeral: bool = True):
+            await bot.database.clearServerOxideChannel(interaction.guild_id, getattr(server_config, 'bot_id', server_config.name))
+            await interaction.response.send_message(
+                embed=brandedEmbed(':undo_blue: Oxide notification channel cleared', {'Server': display_name}),
+                ephemeral=ephemeral,
+            )
+
+        group.add_command(oxide_group)
+
     group.add_command(admin_group)
     bot.tree.add_command(group)
 

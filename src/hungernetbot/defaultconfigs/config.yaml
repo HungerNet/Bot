@@ -1,20 +1,34 @@
 bot-server-id: CHANGE_ME
 
 servers:
-  - name: server
-    description: My Generic Server
+  - bot-id: server
     display-name: Server
+    description: My Generic Server
     server-id: CHANGE_ME
     minecraft-server: false
 
-  - name: mcserver
-    description: My Minecraft Server
-    display-name: Minecraft Server
+  - bot-id: smp
+    display-name: SMP
+    description: My SMP
     server-id: CHANGE_ME
-    minecraft-server:  
-      server-ip: mc.example.com
+    oxide-id: smp
+    minecraft-server:
+      server-ip: mc.smp.com
       server-port: 25565
       hungerbridge:
-        url: https://api.example.com
+        url: https://api.smp.com
+        token-id: CHANGE_ME
+        token-secret: CHANGE_ME
+
+  - bot-id: creative
+    display-name: Creative
+    description: My Creative Server
+    server-id: CHANGE_ME
+    oxide-id: creative
+    minecraft-server:
+      server-ip: mc.creative.com
+      server-port: 25565
+      hungerbridge:
+        url: https://api.creative.com
         token-id: CHANGE_ME
         token-secret: CHANGE_ME
