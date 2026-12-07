@@ -1,4 +1,4 @@
 run: true
-version: '1.0-alpha.27'
+version: '1.0-alpha.28'
 description: |
   Added support for Oxide's `scheduled_restart_cancelled` webook event
