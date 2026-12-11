@@ -8,5 +8,19 @@ bot:
   development-guild-ids: []
 
 webhook-secrets:
-  hungercore: CHANGE_ME # webhook powered by hungercore, used by oxide
+  hungercore: CHANGE_ME # webhook powered by hungercore, used by oxide and feast and famine
   github: CHANGE_ME # webhook used by github
+
+# Feast and Famine world-state notifications (optional). false disables the integration:
+# no webhook handlers, no /<bot-id> faf commands. To enable, replace false with a mapping:
+# feast-and-famine:
+#   enabled: true
+#   show-effects: true           # list the state's gameplay effects in the embed
+#   mention-owner-on: [blight]   # states whose notification mentions the alert owner
+#   states:                      # optional per-state embed overrides ({server}, {state}, {previous_state}, {stage})
+#     famine_1:
+#       title: ':triangle_alert_yellow: {state} has begun on {server}'
+#       description: 'Crops wither. Hunger comes faster.'
+#       color: '#E6C229'
+# Then give each server a faf-id in server.yaml (the mod's webhooks.server-id).
+feast-and-famine: false

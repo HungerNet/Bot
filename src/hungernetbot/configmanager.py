@@ -23,6 +23,7 @@ class ServerConfigManager:
 
         servers = []
         names = set()
+        faf_ids = set()
         reserved_names = {'github', 'settings', 'permissions', 'restart', 'post', 'ping', 'help'}
 
         for index, entry in enumerate(entries):
@@ -41,6 +42,14 @@ class ServerConfigManager:
             if oxide_id is not None:
                 if not isinstance(oxide_id, str) or not re.fullmatch(r'[a-z0-9_-]{1,32}', oxide_id):
                     raise ValueError(f'{label}.oxide-id must be a 1-32 character lowercase Oxide server ID')
+
+            faf_id = entry.get('faf-id')
+            if faf_id is not None:
+                if not isinstance(faf_id, str) or not re.fullmatch(r'[a-z0-9_-]{1,32}', faf_id):
+                    raise ValueError(f'{label}.faf-id must be a 1-32 character lowercase Feast and Famine server ID')
+                if faf_id in faf_ids:
+                    raise ValueError(f'{label}.faf-id is duplicated: {faf_id}')
+                faf_ids.add(faf_id)
 
             panel_enabled = entry.get('calagoapi-enabled')
             if not isinstance(panel_enabled, bool):
@@ -117,6 +126,7 @@ class ServerConfigManager:
                 name=name,
                 bot_id=name,
                 oxide_id=oxide_id,
+                faf_id=faf_id,
                 calagoapi_enabled=panel_enabled,
                 description=description,
                 server_id=server_id,

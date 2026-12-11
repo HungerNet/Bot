@@ -1,0 +1,310 @@
+import logging
+from dataclasses import dataclass, field
+
+import discord
+
+from .embeds import HUNGERNET_COLOR, brandedEmbed, truncate
+
+
+logger = logging.getLogger(__name__)
+
+STATE_IDS = ('plenty', 'balance', 'famine_1', 'famine_2', 'famine_3', 'blight')
+STATE_CHANGED = 'faf_state_changed'
+WEBHOOK_TEST = 'faf_webhook_test'
+
+DEFAULT_STATE_EMBEDS = {
+    'plenty': {
+        'title': ':up_green: {state} on {server}',
+        'description': 'The harvest is bountiful. Food restores more.',
+        'color': 0x3BA55D,
+    },
+    'balance': {
+        'title': ':circle_check: {state} on {server}',
+        'description': 'The world returns to balance.',
+        'color': 0xDCDDDE,
+    },
+    'famine_1': {
+        'title': ':triangle_alert_yellow: {state} on {server}',
+        'description': 'Crops wither. Hunger comes faster.',
+        'color': 0xE6C229,
+    },
+    'famine_2': {
+        'title': ':triangle_alert_yellow: {state} on {server}',
+        'description': 'Granaries run dry. Food nourishes less.',
+        'color': 0xE67E22,
+    },
+    'famine_3': {
+        'title': ':triangle_alert_red: {state} on {server}',
+        'description': 'Starvation spreads. Every meal counts.',
+        'color': 0xE74C3C,
+    },
+    'blight': {
+        'title': ':flame: {state} on {server}',
+        'description': 'The blight has come. Nothing grows.',
+        'color': 0x6C1A1A,
+    },
+}
+
+
+@dataclass
+class StateEmbed:
+    title: str
+    description: str
+    color: int
+
+
+@dataclass
+class FeastAndFamineSettings:
+    enabled: bool = False
+    show_effects: bool = True
+    mention_owner_on: frozenset = frozenset()
+    states: dict = field(default_factory=dict)
+
+    def embedFor(self, state_id):
+        return self.states.get(state_id) or StateEmbed(
+            title=':circle_question_yellow: {state} on {server}',
+            description='',
+            color=HUNGERNET_COLOR,
+        )
+
+
+def _color(value, label):
+    if isinstance(value, bool):
+        raise ValueError(f'{label} must be an integer or a hex string such as "#C82828"')
+    if isinstance(value, int):
+        if not 0 <= value <= 0xFFFFFF:
+            raise ValueError(f'{label} must be between 0 and 0xFFFFFF')
+        return value
+    if isinstance(value, str):
+        try:
+            parsed = int(value.strip().lstrip('#'), 16)
+        except ValueError as exc:
+            raise ValueError(f'{label} must be an integer or a hex string such as "#C82828"') from exc
+        return _color(parsed, label)
+    raise ValueError(f'{label} must be an integer or a hex string such as "#C82828"')
+
+
+def parseFeastAndFamineConfig(value):
+    '''Validates config.yaml `feast-and-famine`: false (default) or a mapping with `enabled`.'''
+    if value is None or value is False:
+        return FeastAndFamineSettings(enabled=False)
+    if not isinstance(value, dict):
+        raise ValueError('config.yaml feast-and-famine must be false or a mapping')
+
+    enabled = value.get('enabled', False)
+    if not isinstance(enabled, bool):
+        raise ValueError('config.yaml feast-and-famine.enabled must be true or false')
+    show_effects = value.get('show-effects', True)
+    if not isinstance(show_effects, bool):
+        raise ValueError('config.yaml feast-and-famine.show-effects must be true or false')
+
+    mention_owner_on = value.get('mention-owner-on', ['blight'])
+    if not isinstance(mention_owner_on, list) or any(state not in STATE_IDS for state in mention_owner_on):
+        raise ValueError(f'config.yaml feast-and-famine.mention-owner-on must be a list of states from {STATE_IDS}')
+
+    overrides = value.get('states', {}) or {}
+    if not isinstance(overrides, dict):
+        raise ValueError('config.yaml feast-and-famine.states must be a mapping')
+    unknown = set(overrides) - set(STATE_IDS)
+    if unknown:
+        raise ValueError(f'config.yaml feast-and-famine.states has unknown states: {", ".join(sorted(unknown))}')
+
+    states = {}
+    for state_id in STATE_IDS:
+        merged = dict(DEFAULT_STATE_EMBEDS[state_id])
+        override = overrides.get(state_id) or {}
+        if not isinstance(override, dict):
+            raise ValueError(f'config.yaml feast-and-famine.states.{state_id} must be a mapping')
+        for key in override:
+            if key not in ('title', 'description', 'color'):
+                raise ValueError(f'config.yaml feast-and-famine.states.{state_id}.{key} is not supported')
+        merged.update(override)
+        label = f'config.yaml feast-and-famine.states.{state_id}'
+        if not isinstance(merged['title'], str) or not merged['title'].strip() or len(merged['title']) > 256:
+            raise ValueError(f'{label}.title must be 1-256 characters')
+        if not isinstance(merged['description'], str) or len(merged['description']) > 2000:
+            raise ValueError(f'{label}.description must be at most 2000 characters')
+        states[state_id] = StateEmbed(merged['title'], merged['description'], _color(merged['color'], f'{label}.color'))
+
+    return FeastAndFamineSettings(
+        enabled=enabled,
+        show_effects=show_effects,
+        mention_owner_on=frozenset(mention_owner_on),
+        states=states,
+    )
+
+
+def _fill(template, values):
+    '''Replaces {placeholders} without str.format, so other braces in user text stay untouched.'''
+    for key, value in values.items():
+        template = template.replace('{' + key + '}', str(value))
+    return template
+
+
+def _stateLabel(state):
+    if not isinstance(state, dict):
+        return 'Unknown'
+    name = state.get('name') or state.get('id') or 'Unknown'
+    stage = state.get('famine_stage')
+    if isinstance(stage, int) and 1 <= stage <= 3:
+        return f'{name} (stage {stage})'
+    return str(name)
+
+
+def _number(value):
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
+def stateChangedEmbed(settings, data, server_name):
+    '''Builds the Discord embed for a faf_state_changed payload.'''
+    state = data.get('state') if isinstance(data.get('state'), dict) else {}
+    previous = data.get('previous_state') if isinstance(data.get('previous_state'), dict) else {}
+    state_id = state.get('id')
+    style = settings.embedFor(state_id)
+    values = {
+        'server': server_name,
+        'state': state.get('name') or state_id or 'Unknown',
+        'previous_state': previous.get('name') or previous.get('id') or 'Unknown',
+        'stage': state.get('famine_stage', 0),
+    }
+
+    actor = data.get('actor')
+    if data.get('cause') == 'command':
+        cause = f'Set by {truncate(actor, 100)}' if actor else 'Set by command'
+    else:
+        cause = 'Scheduled roll'
+        if actor:
+            cause += f' (forced by {truncate(actor, 100)})'
+
+    fields = {
+        'Server': (server_name, True),
+        'State': (_stateLabel(state), True),
+        'Previous': (_stateLabel(previous), True),
+        'Cause': (cause, True),
+    }
+    roll = data.get('roll') if isinstance(data.get('roll'), dict) else {}
+    next_roll = roll.get('next_roll_in_seconds')
+    if isinstance(next_roll, (int, float)) and not isinstance(next_roll, bool):
+        fields['Next roll'] = (f'in {max(1, round(next_roll / 60))} min', True)
+
+    effects = data.get('effects') if isinstance(data.get('effects'), dict) else None
+    if settings.show_effects and effects:
+        lines = []
+        for key, label in (
+            ('exhaustion_multiplier', 'Exhaustion'),
+            ('nutrition_multiplier', 'Nutrition'),
+            ('saturation_multiplier', 'Saturation'),
+            ('regeneration_multiplier', 'Regeneration'),
+        ):
+            value = effects.get(key)
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and value != 1:
+                lines.append(f'{label} x{_number(value)}')
+        drain = effects.get('hunger_drain_per_minute')
+        if isinstance(drain, (int, float)) and not isinstance(drain, bool) and drain > 0:
+            lines.append(f'Hunger drain {_number(drain)}/min')
+        potions = effects.get('potion_effects')
+        if isinstance(potions, list):
+            for potion in potions:
+                if isinstance(potion, dict) and isinstance(potion.get('effect'), str):
+                    amplifier = potion.get('amplifier', 0)
+                    level = amplifier + 1 if isinstance(amplifier, int) else 1
+                    lines.append(f'{potion["effect"].split(":")[-1].replace("_", " ").title()} {level}')
+        fields['Effects'] = '\n'.join(lines) if lines else 'No changes from normal hunger.'
+
+    return brandedEmbed(
+        _fill(style.title, values),
+        fields,
+        description=_fill(style.description, values) or None,
+        color=style.color,
+    )
+
+
+def webhookTestEmbed(data, server_name):
+    return brandedEmbed(
+        ':check: Feast and Famine webhook received',
+        {
+            'Server': server_name,
+            'Current state': _stateLabel(data.get('state')),
+            'Sent by': truncate(data.get('actor') or 'Unknown', 100),
+        },
+    )
+
+
+def registerFeastAndFamineHandlers(server, bot):
+    '''Registers Feast and Famine event handlers on the shared HungerCore WebhookServer.
+
+    Only called when `feast-and-famine.enabled` is true; otherwise these events are ignored.
+    '''
+    settings = bot.settings.feast_and_famine
+
+    def resolveServer(data):
+        faf_id = data.get('faf_id')
+        if not isinstance(faf_id, str):
+            return None
+        for configured in bot.settings.servers:
+            if getattr(configured, 'faf_id', None) == faf_id:
+                return configured
+        return None
+
+    async def send(data, build_embed, alert_owner=False):
+        configured_server = resolveServer(data)
+        if configured_server is None:
+            logger.info('Ignoring Feast and Famine event for unknown faf-id %r.', data.get('faf_id'))
+            return 0
+
+        server_name = configured_server.display_name or configured_server.name
+        embed = build_embed(server_name)
+        destinations = await bot.database.listServerFafChannels(configured_server.bot_id)
+        sent = 0
+        for destination in destinations:
+            guild_id = destination['guild_id']
+            channel_id = destination['channel_id']
+            channel = bot.get_channel(channel_id)
+            if channel is None:
+                try:
+                    channel = await bot.fetch_channel(channel_id)
+                except (discord.NotFound, discord.Forbidden):
+                    logger.warning(
+                        'Cannot access Feast and Famine notification channel %s for guild %s.',
+                        channel_id,
+                        guild_id,
+                    )
+                    continue
+            if not isinstance(channel, discord.abc.Messageable):
+                continue
+
+            owner_id = None
+            if alert_owner:
+                owner_id = (await bot.database.getGuildSettings(guild_id)).owner_user_id
+            mentions = discord.AllowedMentions(
+                users=[discord.Object(id=owner_id)] if owner_id else False,
+                roles=False,
+                everyone=False,
+                replied_user=False,
+            )
+            try:
+                await channel.send(
+                    content=f'<@{owner_id}>' if owner_id else None,
+                    embed=embed,
+                    allowed_mentions=mentions,
+                )
+                sent += 1
+            except (discord.Forbidden, discord.HTTPException):
+                logger.exception('Could not send Feast and Famine notification to channel %s.', channel_id)
+        return sent
+
+    async def stateChanged(data):
+        state = data.get('state') if isinstance(data.get('state'), dict) else {}
+        await send(
+            data,
+            lambda server_name: stateChangedEmbed(settings, data, server_name),
+            alert_owner=state.get('id') in settings.mention_owner_on,
+        )
+
+    async def webhookTest(data):
+        await send(data, lambda server_name: webhookTestEmbed(data, server_name))
+
+    server.addHandler(STATE_CHANGED, stateChanged)
+    server.addHandler(WEBHOOK_TEST, webhookTest)

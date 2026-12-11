@@ -1,6 +1,7 @@
 from .config import EnvironmentSettings
 from .configmanager import ServerConfigManager
 from .configclasses.application import ApplicationConfig
+from .feastandfamine import parseFeastAndFamineConfig
 from mapres.configloader import loadConfig
 
 
@@ -62,6 +63,8 @@ class SettingsManager:
         ):
             if not isinstance(value, str) or not value.strip() or value == 'CHANGE_ME':
                 raise ValueError(f'config.yaml {name} must be configured')
+
+        self.feast_and_famine = parseFeastAndFamineConfig(self.application_config.feast_and_famine)
 
         config_manager = ServerConfigManager(
             data_directory / 'server.yaml',

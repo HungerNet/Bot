@@ -9,9 +9,11 @@ class ApplicationConfig:
     calagoapi: dict | bool = 'calagoapi'
     bot: dict = 'bot'
     webhook_secrets: dict = 'webhook-secrets'
+    feast_and_famine: dict | bool = 'feast-and-famine'
 
 
 class fallbacks:
     calagoapi = False
     bot = {}
     webhook_secrets = {}
+    feast_and_famine = False

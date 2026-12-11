@@ -19,6 +19,13 @@ CREATE TABLE IF NOT EXISTS guild_server_oxide_channels (
     PRIMARY KEY (guild_id, bot_id)
 );
 
+CREATE TABLE IF NOT EXISTS guild_server_faf_channels (
+    guild_id INTEGER NOT NULL,
+    bot_id TEXT NOT NULL,
+    channel_id INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, bot_id)
+);
+
 CREATE TABLE IF NOT EXISTS guild_settings (
     guild_id INTEGER PRIMARY KEY,
     notification_channel_id INTEGER,
@@ -214,6 +221,37 @@ class Database:
     async def listServerOxideChannels(self, bot_id):
         async with self._conn().execute(
             'SELECT guild_id, channel_id FROM guild_server_oxide_channels WHERE bot_id = ?',
+            (bot_id.lower(),),
+        ) as cursor:
+            return [dict(row) for row in await cursor.fetchall()]
+
+    async def setServerFafChannel(self, guild_id, bot_id, channel_id):
+        await self._conn().execute(
+            'INSERT INTO guild_server_faf_channels (guild_id, bot_id, channel_id) '
+            'VALUES (?, ?, ?) '
+            'ON CONFLICT(guild_id, bot_id) DO UPDATE SET channel_id = excluded.channel_id',
+            (guild_id, bot_id.lower(), channel_id),
+        )
+        await self._conn().commit()
+
+    async def clearServerFafChannel(self, guild_id, bot_id):
+        await self._conn().execute(
+            'DELETE FROM guild_server_faf_channels WHERE guild_id = ? AND bot_id = ?',
+            (guild_id, bot_id.lower()),
+        )
+        await self._conn().commit()
+
+    async def getServerFafChannel(self, guild_id, bot_id):
+        async with self._conn().execute(
+            'SELECT channel_id FROM guild_server_faf_channels WHERE guild_id = ? AND bot_id = ?',
+            (guild_id, bot_id.lower()),
+        ) as cursor:
+            row = await cursor.fetchone()
+        return row['channel_id'] if row else None
+
+    async def listServerFafChannels(self, bot_id):
+        async with self._conn().execute(
+            'SELECT guild_id, channel_id FROM guild_server_faf_channels WHERE bot_id = ?',
             (bot_id.lower(),),
         ) as cursor:
             return [dict(row) for row in await cursor.fetchall()]

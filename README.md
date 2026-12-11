@@ -95,9 +95,35 @@ servers:
 
 For Calagopus, allocate one `SERVER_PORT`. Both webhook routes share it: `/github/webhook` for GitHub and `/webhook` for HungerBridge.
 
+### Feast and Famine (optional)
+
+The Feast and Famine Fabric mod sends a webhook whenever a server's world state changes (Plenty, Balance, Famine I–III, Blight). The bot can post these changes as Discord embeds. The integration is off by default (`feast-and-famine: false`). While it is off, the bot registers no Feast and Famine webhook handlers and no `faf` commands.
+
+To enable it, replace `false` with a mapping in `data/config.yaml`. Every key is optional:
+
+```yaml
+feast-and-famine:
+  enabled: true
+  show-effects: true            # list the state's gameplay effects in the embed
+  mention-owner-on: [blight]    # mention the alert owner (/settings owner) for these states
+  states:                       # per-state embed overrides: title, description, color
+    famine_1:
+      title: ':triangle_alert_yellow: Famine I'
+      description: 'Crops wither. Hunger comes faster.'
+      color: '#E6C229'
+```
+
+Then link each Minecraft server and pick a channel:
+
+1. In `data/server.yaml`, give the server `faf-id: <id>`. Use the mod's `webhooks.server-id`: lowercase letters, digits, `-` or `_`, unique per bot.
+2. In the mod's `config/FeastAndFamine/config.yaml`, turn webhooks on with `url: http://<bot host>:<WEBHOOK_PORT>/webhook` and `token:` set to the bot's `webhook-secrets.hungercore`.
+3. In each Discord server, run `/<bot-id> faf channel` in the target channel. `/<bot-id> faf clear` stops the posts.
+
+The bot handles two events. `faf_state_changed` posts an embed with the server, the new and previous state, the cause, the next roll and, optionally, the effects. `faf_webhook_test` is sent by `/faf debug webhook` in game. Requests with a wrong token get HTTP 401, as with other HungerCore webhooks. Events for a `faf_id` that no server uses are ignored.
+
 ## Commands
 
-- `/settings show`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. Use `/bot-id oxide channel` or `/bot-id oxide clear` to configure Oxide notifications for a specific server. Access is controlled by `data/permissions.yaml`.
+- `/settings show`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. Use `/bot-id oxide channel` or `/bot-id oxide clear` to configure Oxide notifications for a specific server, and `/bot-id faf channel` or `/bot-id faf clear` for Feast and Famine notifications (only when that integration is enabled and the server has a `faf-id`). Access is controlled by `data/permissions.yaml`.
 - Settings are independent per Discord server. Without a notification channel, the bot skips its ready notification. Oxide channels are configured separately for each server, and the alert owner is only mentioned in critical alerts.
 - Each configured YAML server name becomes a top-level command group, such as `/smp status`, `/smp players`, and `/smp power`.
 - CalagoAPI-backed servers expose `/bot-id power`; HungerBridge-only servers omit panel power controls. Both server types expose bridge-backed `/bot-id players`, `/bot-id statistics`, and `/bot-id admin run` when configured as Minecraft servers.

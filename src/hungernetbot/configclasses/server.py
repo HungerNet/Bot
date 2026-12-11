@@ -17,6 +17,7 @@ class ServerSettings:
     name: str = ''
     bot_id: str = ''
     oxide_id: Optional[str] = None
+    faf_id: Optional[str] = None
     calagoapi_enabled: bool = False
     description: str = ''
     display_name: Optional[str] = None

@@ -12,6 +12,7 @@ servers:
     calagoapi-enabled: True
     server-id: CHANGE_ME
     oxide-id: smp
+    # faf-id: smp  # Feast and Famine: the mod's webhooks.server-id (only used when feast-and-famine is enabled in config.yaml)
     minecraft-server:
       server-ip: mc.smp.com
       server-port: 25565
