@@ -1,5 +1,5 @@
 run: true
-version: '1.0-alpha.30'
+version: '1.0-alpha.31'
 description: |
   - `/<server> admin run` now works on servers that are not Minecraft servers, and the bot shuts down cleanly with them
   - GitHub push alerts show full branch names, such as `feature/login`, and no longer skip branches like `on-device`
