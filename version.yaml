@@ -1,4 +1,4 @@
 run: true
-version: '1.0-alpha.33'
+version: '1.0-alpha.34'
 description: |
   - New: `/<server> top` shows a server's HungerNet leaderboards in Discord, for this week, this month or all time. It needs the `hungernet` token in `server.yaml`, and members can use it once `permissions.yaml` gives them `<server>.top`
