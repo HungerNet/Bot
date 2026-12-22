@@ -4,6 +4,16 @@ import discord
 from mapres import res
 
 
+FAILED_CONCLUSIONS = {'failure', 'timed_out', 'startup_failure'}
+
+
+def isFailedWorkflow(event, payload):
+    return (
+        event == 'workflow_run'
+        and (payload.get('workflow_run') or {}).get('conclusion') in FAILED_CONCLUSIONS
+    )
+
+
 def buildEventEmbed(event, payload, owner_id):
     entry = EVENT_BUILDERS.get(event)
     if entry is None:
@@ -235,7 +245,7 @@ def _build_workflow(payload):
     event_name = workflow.get('event')
     if event_name:
         embed.add_field(name='Trigger', value=f'`{event_name}`', inline=True)
-    return embed, conclusion != 'success'
+    return embed, conclusion in FAILED_CONCLUSIONS
 
 
 EVENT_BUILDERS = {

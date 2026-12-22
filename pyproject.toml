@@ -24,11 +24,11 @@ keywords = [
 
 dependencies = [
     "discord.py>=2.4,<3",
-    "hungercore>=1.0.dev4",
+    "hungercore>=1.0.dev7",
     "calagoapi",
     "calagoapi-minecraft",
     "hungerbridge",
-    "mapres",
+    "mapres>=3.0b11",
     "aiosqlite",
     "fastapi",
     "PyYAML",

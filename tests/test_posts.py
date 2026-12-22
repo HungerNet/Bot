@@ -93,6 +93,7 @@ allowed_mentions:
     assert post.embeds[0].colour.value == 0xC82828
     assert len(post.poll.answers) == 2
     assert post.poll.multiple is True
+    assert post.poll._to_dict()['duration'] == 12
     assert post.view.children[0].url == 'https://example.com/release'
     assert post.silent is True
     assert post.allowed_mentions.everyone is False

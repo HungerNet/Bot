@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 
 import discord
@@ -172,7 +173,7 @@ def _build_poll(value):
         raise ValueError('Poll multiple must be true or false.')
 
     question = res(question, passes=1)
-    poll = discord.Poll(question=question, duration=duration, multiple=multiple)
+    poll = discord.Poll(question=question, duration=timedelta(hours=duration), multiple=multiple)
     for answer in answers:
         if isinstance(answer, str):
             poll.add_answer(text=res(answer, passes=1))

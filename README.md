@@ -15,7 +15,7 @@ For container deployment, see the [Calagopus egg guide](docs/deployment/calagopu
 
 HNB reads secrets and application settings from runtime `data/config.yaml`, and server definitions from runtime `data/server.yaml`. MapRes creates both from packaged defaults on first startup and fills missing values without replacing existing overrides. Keep runtime config files private; do not commit real tokens or API keys.
 
-CalagoAPI can be disabled globally with `calagoapi: false`. Otherwise, set `calagoapi.panel-url` and `calagoapi.panel-api-key`. Each `server.yaml` entry explicitly selects a backend using `calagoapi-enabled`: enabled servers need `server-id`; disabled servers need `minecraft-server` HungerBridge connection details and use HungerBridgePy. The two backends can be mixed in one bot.
+CalagoAPI can be disabled globally with `calagoapi: false`. Otherwise, set `calagoapi.panel-url` and `calagoapi.panel-api-key`. Each `server.yaml` entry explicitly selects a backend using `calagoapi-enabled`: enabled servers need `server-id`; disabled servers need `minecraft-server` HungerBridge connection details and use HungerBridgePy. The two backends can be mixed in one bot. The bot starts even when the panel is unreachable; it logs a warning for each server it cannot load, and their commands work again once the panel answers.
 
 Set `bot.bot-token` and both `webhook-secrets` in `config.yaml`. `bot.server-id` is optional and identifies the Calagopus container running HNB; without it, `/restart` is not registered. That command also requires CalagoAPI and Discord Administrator permission, asks for confirmation, and restarts the bot container for every guild it serves.
 

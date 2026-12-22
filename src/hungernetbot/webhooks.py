@@ -3,7 +3,7 @@ import logging
 import discord
 from hungercore.webhook import WebhookServer
 
-from .embeds import brandedEmbed, truncate
+from .embeds import FIELD_VALUE_LIMIT, brandedEmbed, truncate
 from .feastandfamine import registerFeastAndFamineHandlers
 
 
@@ -128,7 +128,7 @@ def createBridgeWebhook(bot):
         await sendNotification(
             data,
             ':circle_alert: Unexpected error',
-            {'Error': truncate(data.get('error', 'No traceback provided'), 1800)},
+            {'Error': truncate(data.get('error', 'No traceback provided'), FIELD_VALUE_LIMIT)},
             alert_owner=True,
         )
 

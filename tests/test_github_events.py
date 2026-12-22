@@ -3,6 +3,8 @@ import hashlib
 import hmac
 from types import SimpleNamespace
 
+import discord
+
 from hungernetbot.github.dispatcher import GitHubDispatcher
 from hungernetbot.github.events import buildEventEmbed, getReleaseChannel
 from hungernetbot.github.security import verifySignature
@@ -93,6 +95,55 @@ def testFailedWorkflowShowsOwnerLabelWhenUnset():
 
     assert category == 'ci'
     assert embed.description == 'OWNER'
+
+
+def testOnlyFailedWorkflowsPingTheOwner():
+    class FakeChannel(discord.abc.Messageable):
+        def __init__(self):
+            self.messages = []
+
+        async def _get_channel(self):
+            return self
+
+        async def send(self, content=None, **kwargs):
+            self.messages.append((content, kwargs))
+
+    class FakeDatabase:
+        async def findRepoLinks(self, owner, name):
+            return [SimpleNamespace(guild_id=10)]
+
+        async def isGuildCategoryEnabled(self, guild_id, category):
+            return True
+
+        async def getGuildSettings(self, guild_id):
+            return SimpleNamespace(owner_user_id=42)
+
+        async def resolveTargetChannel(self, link, event_type):
+            return 100
+
+    async def deliver(conclusion):
+        channel = FakeChannel()
+        dispatcher = GitHubDispatcher(SimpleNamespace(get_channel=lambda channel_id: channel), FakeDatabase())
+        assert await dispatcher.handle('workflow_run', {
+            'action': 'completed',
+            'repository': {'name': 'demo', 'owner': {'login': 'owner'}},
+            'workflow_run': {'name': 'Tests', 'head_branch': 'main', 'conclusion': conclusion},
+        }) == 1
+        return channel.messages[0]
+
+    async def verify():
+        # Discord notifies for mentions in the content only, so the embed is not enough.
+        content, kwargs = await deliver('failure')
+        assert content == '<@42>'
+        assert [user.id for user in kwargs['allowed_mentions'].users] == [42]
+
+        for conclusion in ('success', 'skipped', 'cancelled'):
+            content, kwargs = await deliver(conclusion)
+            assert content is None
+            assert kwargs['allowed_mentions'].users is False
+            assert '<@42>' not in (kwargs['embed'].description or '')
+
+    asyncio.run(verify())
 
 
 def testDispatcherSkipsCategoryDisabledForGuild():

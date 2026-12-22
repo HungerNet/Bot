@@ -2,7 +2,7 @@ import logging
 
 import discord
 
-from .events import buildEventEmbed, getReleaseChannel
+from .events import buildEventEmbed, getReleaseChannel, isFailedWorkflow
 
 
 logger = logging.getLogger(__name__)
@@ -81,20 +81,20 @@ class GitHubDispatcher:
         if not isinstance(channel, discord.abc.Messageable):
             return False
 
-        failed_workflow = (
-            event == 'workflow_run'
-            and (payload.get('workflow_run') or {}).get('conclusion') != 'success'
-        )
+        # Discord only notifies for mentions in the message content, not inside embeds.
+        owner_id = guild_settings.owner_user_id if isFailedWorkflow(event, payload) else None
         mentions = discord.AllowedMentions(
-            users=[discord.Object(id=guild_settings.owner_user_id)]
-            if failed_workflow and guild_settings.owner_user_id
-            else False,
+            users=[discord.Object(id=owner_id)] if owner_id else False,
             roles=False,
             everyone=False,
             replied_user=False,
         )
         try:
-            await channel.send(embed=embed, allowed_mentions=mentions)
+            await channel.send(
+                content=f'<@{owner_id}>' if owner_id else None,
+                embed=embed,
+                allowed_mentions=mentions,
+            )
             return True
         except (discord.Forbidden, discord.HTTPException):
             logger.exception('Discord rejected GitHub event delivery to channel %s.', channel_id)

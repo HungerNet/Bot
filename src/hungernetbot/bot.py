@@ -2,8 +2,9 @@ import asyncio
 import logging
 
 import discord
-from calagoapi import Panel
+from calagoapi import Panel, Server
 from calagoapi.extensions import enable
+from calagoapi_minecraft import MinecraftServer
 from discord.ext import commands
 from hungerbridge import BridgeClient
 
@@ -54,6 +55,7 @@ class HungerNetBot(commands.Bot):
         self.servers = {}
         self.bridge_webhook = None
         self._webhook_task = None
+        self._panel_check_task = None
         self._ready_notification_sent = False
 
     async def setup_hook(self):
@@ -67,30 +69,23 @@ class HungerNetBot(commands.Bot):
                 name='HungerNet Panel',
             )
         if self.settings.bot_server_id is not None and self.panel is not None:
-            self.bot_server = await asyncio.to_thread(
-                self.panel.servers.getServer,
-                self.settings.bot_server_id,
-                name='HungerNet Bot',
-            )
+            self.bot_server = Server(self.panel, self.settings.bot_server_id, 'HungerNet Bot')
         for server_config in self.settings.servers:
             if server_config.calagoapi_enabled:
+                # Built without contacting the panel, so the bot can start while it is down.
+                name = server_config.display_name or server_config.description
                 if server_config.minecraft_server:
-                    address = f'{server_config.server_ip}:{server_config.server_port}'
-                    panel_server = await asyncio.to_thread(
-                        self.panel.minecraft.getServer,
+                    panel_server = MinecraftServer(
+                        self.panel,
                         server_config.server_id,
-                        name=server_config.display_name or server_config.description,
-                        address=address,
+                        name,
+                        address=f'{server_config.server_ip}:{server_config.server_port}',
                         bridge_url=server_config.bridge_url,
                         bridge_token_id=server_config.bridge_token_id,
                         bridge_token_secret=server_config.bridge_token_secret,
                     )
                 else:
-                    panel_server = await asyncio.to_thread(
-                        self.panel.servers.getServer,
-                        server_config.server_id,
-                        name=server_config.display_name or server_config.description,
-                    )
+                    panel_server = Server(self.panel, server_config.server_id, name)
                 runtime = ServerRuntime(server_config, panel_server=panel_server)
             else:
                 bridge_client = BridgeClient(
@@ -106,8 +101,24 @@ class HungerNetBot(commands.Bot):
         self.bridge_webhook = createBridgeWebhook(self)
         self.bridge_webhook.app.include_router(createGithubRouter(self.settings, dispatcher))
         self._webhook_task = asyncio.create_task(self.bridge_webhook.start(), name='webhook-server')
+        self._panel_check_task = asyncio.create_task(self._checkPanelServers(), name='panel-check')
 
         await _syncCommands(self.tree, self.settings.dev_guild_ids)
+
+    async def _checkPanelServers(self):
+        '''Warns about panel servers that cannot be loaded, such as a mistyped server-id.'''
+        panel_servers = [self.bot_server, *(server.panel_server for server in self.servers.values())]
+        for server in panel_servers:
+            if server is None:
+                continue
+            try:
+                await asyncio.to_thread(server.refreshDetails)
+            except Exception as exc:
+                logger.warning(
+                    'Could not load %s from the panel; its commands will fail until this is resolved: %s',
+                    server.name,
+                    exc,
+                )
 
     async def on_ready(self):
         logger.info('Logged in as %s; connected to %d guild(s).', self.user, len(self.guilds))
@@ -150,6 +161,8 @@ class HungerNetBot(commands.Bot):
             await self.bridge_webhook.stop()
         if self._webhook_task is not None:
             await asyncio.gather(self._webhook_task, return_exceptions=True)
+        if self._panel_check_task is not None:
+            self._panel_check_task.cancel()
         for server in self.servers.values():
             server.close()
         if self.panel is not None:

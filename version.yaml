@@ -1,4 +1,8 @@
 run: true
 version: '1.0-alpha.29'
 description: |
-  Added integration with the **Feast and Famine** mod
+  - Text containing colons, such as `12:34:56`, no longer breaks replies
+  - The bot now starts even when the panel is unreachable
+  - Posts with polls work again
+  - Long error alerts are shortened to fit Discord's limit instead of being dropped
+  - Failed CI runs now ping the alert owner; skipped and cancelled runs do not

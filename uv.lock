@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.9"
 resolution-markers = [
     "python_full_version >= '3.13'",
@@ -1140,7 +1140,7 @@ wheels = [
 
 [[package]]
 name = "hungercore"
-version = "1.0.dev4"
+version = "1.0.dev7"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cloudflare" },
@@ -1157,9 +1157,9 @@ dependencies = [
     { name = "uvicorn", version = "0.54.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.10.*'" },
     { name = "uvicorn", version = "0.55.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b5/2c/7d9aa6a9aeb012bf258488d8e2c5badd37ef6af1a9fc7e407adf9687fcd3/hungercore-1.0.dev4.tar.gz", hash = "sha256:1ce775e5832131c5c16ff586862e53c06db62c7e24f2037957a6be4ecd7589f7", size = 22048, upload-time = "2026-12-02T01:11:18.773Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ca/90/9ef09c53b717d9e13197081933fdec43ea522a02fe5eccfa1c29011407db/hungercore-1.0.dev7.tar.gz", hash = "sha256:8999121d4e93098ca42a892ce97836142c3d1670a62aa46669e08882ccfab391", size = 23179, upload-time = "2026-12-08T13:21:58.108Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/dd/35/4917a9d1f68aeffde1a8d51097466b2362d03deac96ed7d97251210ea8c5/hungercore-1.0.dev4-py3-none-any.whl", hash = "sha256:dd65f117a99b707486e049f3fe1e47c08468fad0b80f09c5e4022a62fe932a8d", size = 24713, upload-time = "2026-12-02T01:11:17.73Z" },
+    { url = "https://files.pythonhosted.org/packages/75/71/0b418043f858a14cbd06d5f7e5e7636b5a10a59cf3db9297216aeb198856/hungercore-1.0.dev7-py3-none-any.whl", hash = "sha256:dec81f9138859eacf167a179d8bc8fc91c90c5d2c6da3f4259b94d1152b5d2b6", size = 25051, upload-time = "2026-12-08T13:21:56.99Z" },
 ]
 
 [[package]]
@@ -1170,11 +1170,11 @@ dependencies = [
     { name = "aiosqlite" },
     { name = "calagoapi" },
     { name = "calagoapi-minecraft" },
-    { name = "hungerbridge" },
     { name = "discord-py" },
     { name = "fastapi", version = "0.128.8", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.10'" },
     { name = "fastapi", version = "0.162.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.10.*'" },
     { name = "fastapi", version = "0.165.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "hungerbridge" },
     { name = "hungercore" },
     { name = "mapres" },
     { name = "pyyaml", version = "6.0.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.10'" },
@@ -1192,11 +1192,11 @@ requires-dist = [
     { name = "aiosqlite" },
     { name = "calagoapi" },
     { name = "calagoapi-minecraft" },
-    { name = "hungerbridge" },
     { name = "discord-py", specifier = ">=2.4,<3" },
     { name = "fastapi" },
-    { name = "hungercore", specifier = ">=1.0.dev4" },
-    { name = "mapres" },
+    { name = "hungerbridge" },
+    { name = "hungercore", specifier = ">=1.0.dev7" },
+    { name = "mapres", specifier = ">=3.0b11" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pyyaml" },
 ]
@@ -1251,11 +1251,14 @@ wheels = [
 
 [[package]]
 name = "mapres"
-version = "3a6"
+version = "3b11"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/d7/8b/3286b927410e4e68581fe44534d04933927ea1d4d76f61d5882c0a3aa271/mapres-3a6.tar.gz", hash = "sha256:88b9a84192d554f75c58dea7fcece03fb96bebb23ecfcc0e8b3b65e9ac71b8e4", size = 24803, upload-time = "2026-12-02T01:11:04.013Z" }
+dependencies = [
+    { name = "ruamel-yaml" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/df/74/8a42600dd2b4a980d80e1440aa92a57d7e7bc9afa1dc18ec23a5c587d9f6/mapres-3b11.tar.gz", hash = "sha256:f53ed53584814caf87ff3da9bdf46a46e61121310fe9eaebdfdabbad45f42edd", size = 38397, upload-time = "2026-12-09T00:23:38.952Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a7/d5/c32924ff91a3f0d6f0e85b69e176d3b80c3d311d2c92bf645d0200fce1a5/mapres-3a6-py3-none-any.whl", hash = "sha256:570b90fe8bf3ee03620d47ed549336d3db0967613be7d34710e7416a8e5a8c27", size = 27181, upload-time = "2026-12-02T01:11:02.812Z" },
+    { url = "https://files.pythonhosted.org/packages/e0/f9/b39f0536e2a22298bf03730f1d27345ac2a4c69167fac7268ad475df067d/mapres-3b11-py3-none-any.whl", hash = "sha256:93508a4c199d7206393cb5e993dcb45bdfb1e99ac6f502063599d6e9f9daaab6", size = 36776, upload-time = "2026-12-09T00:23:37.798Z" },
 ]
 
 [[package]]
@@ -2845,6 +2848,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ac/c3/e2a2b89f2d3e2179abd6d00ebd70bff6273f37fb3e0cc209f48b39d00cbf/requests-2.34.2.tar.gz", hash = "sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed", size = 142856, upload-time = "2026-05-14T19:25:27.735Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl", hash = "sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0", size = 73075, upload-time = "2026-05-14T19:25:26.443Z" },
+]
+
+[[package]]
+name = "ruamel-yaml"
+version = "0.19.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c7/3b/ebda527b56beb90cb7652cb1c7e4f91f48649fbcd8d2eb2fb6e77cd3329b/ruamel_yaml-0.19.1.tar.gz", hash = "sha256:53eb66cd27849eff968ebf8f0bf61f46cdac2da1d1f3576dd4ccee9b25c31993", size = 142709, upload-time = "2026-01-02T16:50:31.84Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b8/0c/51f6841f1d84f404f92463fc2b1ba0da357ca1e3db6b7fbda26956c3b82a/ruamel_yaml-0.19.1-py3-none-any.whl", hash = "sha256:27592957fedf6e0b62f281e96effd28043345e0e66001f97683aa9a40c667c93", size = 118102, upload-time = "2026-01-02T16:50:29.201Z" },
 ]
 
 [[package]]
