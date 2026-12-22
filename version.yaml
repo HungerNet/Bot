@@ -1,5 +1,5 @@
 run: true
-version: '1.0-alpha.29'
+version: '1.0-alpha.30'
 description: |
   - Text containing colons, such as `12:34:56`, no longer breaks replies
   - The bot now starts even when the panel is unreachable
