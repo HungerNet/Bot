@@ -9,18 +9,17 @@ import asyncio
 import logging
 import re
 import time
-from dataclasses import dataclass, field
-from urllib.parse import urlsplit
+from dataclasses import dataclass
 
 import aiohttp
 import discord
 
+from .hungernet import HungerNetUnavailable, Problem, newSession, request, unreadable
+
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_API_URL = 'https://api.hungernet.dev/api/v1'
 SYNC_SECONDS = 5 * 60
-REQUEST_TIMEOUT_SECONDS = 15
 QUERY_SIZE = 100  # Discord's limit for one member request.
 MAX_ABSENCE_CHECKS = 25  # Per sync; each one is a separate request.
 MAX_REFUSALS = 3
@@ -40,96 +39,21 @@ STAFF_PERMISSIONS = (
     'manage_events', 'manage_threads', 'manage_messages', 'manage_nicknames', 'kick_members', 'ban_members',
     'moderate_members', 'mute_members', 'deafen_members', 'move_members', 'mention_everyone', 'view_audit_log',
 )
-PUBLIC_BOT_COMMANDS = ('ping', 'help', 'status', 'players')
+PUBLIC_BOT_COMMANDS = ('ping', 'help', 'status', 'players', 'top')
 
-_TOKEN_PATTERN = re.compile(r'hnmb_[A-Za-z0-9_-]{16,}')
 _DISCORD_ID_PATTERN = re.compile(r'[1-9][0-9]{0,19}')
-
-
-# Configuration
-
-@dataclass
-class HungerNetSettings:
-    token: str = field(repr=False)
-    api_url: str = DEFAULT_API_URL
-
-
-def parseHungerNetConfig(value, label):
-    '''Validates a server.yaml `hungernet` entry. Missing or false means off; errors never show the token.'''
-    if value is None or value is False:
-        return None
-    if not isinstance(value, dict):
-        raise ValueError(f'{label} must be false or a mapping with token')
-    unknown = {str(key) for key in value} - {'token', 'api-url'}
-    if unknown:
-        raise ValueError(f'{label} has unknown settings: {", ".join(sorted(unknown))}')
-
-    token = value.get('token')
-    if not isinstance(token, str) or not token.strip() or token == 'CHANGE_ME':
-        raise ValueError(f'{label}.token must be the token from HungerNet: Admin > Minecraft > Connect the Discord bot')
-    token = token.strip()
-    if token.startswith('hnmc_'):
-        raise ValueError(f'{label}.token is the token of the Minecraft mod (hnmc_); the bot needs its own (hnmb_)')
-    if not _TOKEN_PATTERN.fullmatch(token):
-        raise ValueError(f'{label}.token must be the complete token from HungerNet, which starts with hnmb_')
-
-    api_url = value.get('api-url', DEFAULT_API_URL)
-    try:
-        parts = urlsplit(api_url) if isinstance(api_url, str) else None
-        host = parts.hostname if parts else None
-    except ValueError:
-        host = None
-    if not host or parts.username or parts.password or parts.query or parts.fragment:
-        raise ValueError(f'{label}.api-url must be a URL such as {DEFAULT_API_URL}')
-    if parts.scheme != 'https' and not (parts.scheme == 'http' and host in ('localhost', '127.0.0.1', '::1')):
-        raise ValueError(f'{label}.api-url must start with https://, or the token could be read on the way')
-    return HungerNetSettings(token=token, api_url=api_url.rstrip('/'))
 
 
 # HungerNet
 
-@dataclass
-class Problem:
-    kind: str
-    text: str
-
-
-class LinksUnavailable(Exception):
-    def __init__(self, kind, text):
-        super().__init__(text)
-        self.problem = Problem(kind, text)
-
-
 async def fetchLinks(session, settings):
-    '''The Discord user IDs with a linked Minecraft player. Raises LinksUnavailable unless the whole list is sound.'''
-    try:
-        async with session.get(
-            f'{settings.api_url}/minecraft/bot/links',
-            headers={'Authorization': f'Bearer {settings.token}', 'Accept': 'application/json'},
-            allow_redirects=False,  # The token goes to the configured address only.
-        ) as response:
-            if response.status == 401:
-                raise LinksUnavailable(
-                    'token',
-                    'HungerNet refused the token; it may have been replaced. Copy a new one from HungerNet: '
-                    'Admin > Minecraft > Connect the Discord bot, put it into server.yaml, and restart the bot.',
-                )
-            if response.status != 200:
-                raise LinksUnavailable('unavailable', f'HungerNet answered with HTTP {response.status}.')
-            try:
-                data = await response.json(content_type=None)
-            except ValueError as exc:
-                raise LinksUnavailable('answer', 'HungerNet sent an answer the bot cannot read.') from exc
-    except asyncio.TimeoutError as exc:
-        raise LinksUnavailable('unavailable', 'HungerNet did not answer in time.') from exc
-    except (aiohttp.ClientError, OSError) as exc:
-        raise LinksUnavailable('unavailable', f'HungerNet could not be reached ({type(exc).__name__}).') from exc
-
-    discord_ids = data.get('discord_ids') if isinstance(data, dict) else None
+    '''The Discord user IDs with a linked Minecraft player. Raises HungerNetUnavailable unless the whole list is sound.'''
+    data = await request(session, settings, '/minecraft/bot/links')
+    discord_ids = data.get('discord_ids')
     if not isinstance(discord_ids, list) or not all(
         isinstance(value, str) and _DISCORD_ID_PATTERN.fullmatch(value) for value in discord_ids
     ):
-        raise LinksUnavailable('answer', 'HungerNet sent an answer the bot cannot read.')
+        raise unreadable()
     return frozenset(int(value) for value in discord_ids)
 
 
@@ -290,13 +214,10 @@ class LinkedRoles:
     async def _links(self, server):
         '''The linked Discord users and None, or None and the problem.'''
         if self._session is None:
-            self._session = aiohttp.ClientSession(
-                timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_SECONDS),
-                headers={'User-Agent': 'HungerNetBot (+https://github.com/HungerNet/Bot)'},
-            )
+            self._session = newSession()
         try:
             links, problem = await fetchLinks(self._session, server.hungernet), None
-        except LinksUnavailable as exc:
+        except HungerNetUnavailable as exc:
             links, problem = None, exc.problem
         self._note(server.bot_id, server.name, problem)
         return links, problem

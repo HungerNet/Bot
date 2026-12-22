@@ -1,4 +1,4 @@
 run: true
 version: '1.0-alpha.33'
 description: |
-  - The bot can give a Discord role to players who linked their Minecraft account on HungerNet. It is off until you add a `hungernet` token to a server in `server.yaml`; then choose the role with `/<server> linked-role set`
+  - New: `/<server> top` shows a server's HungerNet leaderboards in Discord, for this week, this month or all time. It needs the `hungernet` token in `server.yaml`, and members can use it once `permissions.yaml` gives them `<server>.top`

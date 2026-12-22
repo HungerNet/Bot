@@ -6,6 +6,7 @@ from mapres import res
 
 from ..embeds import brandedEmbed, statusEmoji, truncate
 from .linkedrole import registerLinkedRoleCommands
+from .top import registerTopCommand
 
 
 async def _authorized(interaction, bot, permission_node):
@@ -246,8 +247,10 @@ def _register_server_group(bot, server_config, server):
 
         group.add_command(faf_group)
 
-    if getattr(server_config, 'hungernet', None) is not None and getattr(bot, 'linked_roles', None) is not None:
-        registerLinkedRoleCommands(group, bot, server_config)
+    if getattr(server_config, 'hungernet', None) is not None:
+        registerTopCommand(group, server_config)
+        if getattr(bot, 'linked_roles', None) is not None:
+            registerLinkedRoleCommands(group, bot, server_config)
 
     group.add_command(admin_group)
     bot.tree.add_command(group)

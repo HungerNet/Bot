@@ -3,7 +3,7 @@ import re
 from mapres.configloader import loadConfig
 
 from .configclasses.server import ServerConfig, ServerSettings
-from .linkedrole import parseHungerNetConfig
+from .hungernet import parseHungerNetConfig
 
 
 class ServerConfigManager:

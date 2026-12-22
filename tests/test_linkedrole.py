@@ -18,16 +18,18 @@ import hungernetbot.commands.linkedrole as linkedrole_commands
 from hungernetbot.commands import registerCommands
 from hungernetbot.configclasses.server import ServerSettings
 from hungernetbot.database import Database
-from hungernetbot.linkedrole import (
+from hungernetbot.hungernet import (
     DEFAULT_API_URL,
-    MASS_REMOVAL_HOLD_SECONDS,
     HungerNetSettings,
-    LinkedRoles,
-    LinksUnavailable,
+    HungerNetUnavailable,
     Problem,
+    parseHungerNetConfig,
+)
+from hungernetbot.linkedrole import (
+    MASS_REMOVAL_HOLD_SECONDS,
+    LinkedRoles,
     fetchLinks,
     manageProblem,
-    parseHungerNetConfig,
     staffProblem,
 )
 from hungernetbot.settings import SettingsManager
@@ -298,7 +300,7 @@ def testAStrangeAnswerIsNotTakenForAList(body):
     async def answer(request):
         return web.Response(text=body, content_type='application/json')
 
-    with pytest.raises(LinksUnavailable) as error:
+    with pytest.raises(HungerNetUnavailable) as error:
         _fetch(answer)
     assert error.value.problem.kind == 'answer'
 
@@ -308,7 +310,7 @@ def testErrorsAreNotTakenForAList(status, kind):
     async def answer(request):
         return web.json_response({'discord_ids': []}, status=status)
 
-    with pytest.raises(LinksUnavailable) as error:
+    with pytest.raises(HungerNetUnavailable) as error:
         _fetch(answer)
     assert error.value.problem.kind == kind
     assert 'xxxx' not in error.value.problem.text
@@ -318,7 +320,7 @@ def testTheTokenIsNotSentToARedirectTarget():
     async def answer(request):
         raise web.HTTPFound('http://127.0.0.1:9/elsewhere')
 
-    with pytest.raises(LinksUnavailable, match='HTTP 302'):
+    with pytest.raises(HungerNetUnavailable, match='HTTP 302'):
         _fetch(answer)
 
 
@@ -327,7 +329,7 @@ def testATimeoutIsReported():
         await asyncio.sleep(1.5)
         return web.json_response({'discord_ids': []})
 
-    with pytest.raises(LinksUnavailable, match='in time'):
+    with pytest.raises(HungerNetUnavailable, match='in time'):
         _fetch(answer)
 
 
@@ -336,7 +338,7 @@ def testAnUnreachableApiIsReported():
         async with aiohttp.ClientSession() as session:
             await fetchLinks(session, HungerNetSettings(TOKEN, 'http://127.0.0.1:9/api/v1'))
 
-    with pytest.raises(LinksUnavailable, match='could not be reached'):
+    with pytest.raises(HungerNetUnavailable, match='could not be reached'):
         asyncio.run(scenario())
 
 

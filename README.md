@@ -121,9 +121,9 @@ Then link each Minecraft server and pick a channel:
 
 The bot handles two events. `faf_state_changed` posts an embed with the server, the new and previous state, the cause, the next roll and, optionally, the effects. `faf_webhook_test` is sent by `/faf debug webhook` in game. Requests with a wrong token get HTTP 401, as with other HungerCore webhooks. Events for a `faf_id` that no server uses are ignored.
 
-### Linked player role (optional)
+### HungerNet (optional)
 
-Players can link their Minecraft account to [HungerNet](https://account.hungernet.dev/minecraft) with `/link` in game. The bot can give those who did a Discord role. It is off until a server in `data/server.yaml` has a HungerNet token; without one, the bot registers no `linked-role` commands and never contacts HungerNet.
+A Minecraft server that reports to HungerNet can have its leaderboards in Discord, and a role for players who linked their account. Both are off until the server has a HungerNet token in `data/server.yaml`; without one, the bot registers no `top` or `linked-role` commands and never contacts HungerNet.
 
 1. In HungerNet's admin, open **Minecraft**, choose the server, select **Connect the Discord bot**, and copy the token. It is shown once.
 2. Add it to that server in `data/server.yaml`, then restart the bot:
@@ -137,8 +137,24 @@ Players can link their Minecraft account to [HungerNet](https://account.hungerne
          # api-url: https://api.hungernet.dev/api/v1   # the default
    ```
 
-3. In Discord, open **Server Settings → Roles**. Turn on **Manage Roles** for the bot's role, and drag it above the role you want to give.
-4. Run `/<bot-id> linked-role set` and choose the role. `/<bot-id> linked-role clear` stops giving it and takes it back.
+### Leaderboards
+
+`/<bot-id> top` shows the ten best players: by time played this week, unless another `board` (kills, deaths, distance, blocks mined) or `period` (this month, all time) is chosen. The names link to the players' pages. Players who hid themselves on HungerNet are left out. Weeks start on Monday and months on the 1st, at midnight UTC, like on the site.
+
+As with every command, only server owners and administrators can use it until `data/permissions.yaml` allows it. To let everyone, give the node to Discord's @everyone role, whose ID is the ID of the Discord server itself:
+
+```yaml
+roles:
+  "123456789012345678":   # the Discord server's ID
+    - smp.top
+```
+
+### Linked player role
+
+Players can link their Minecraft account to [HungerNet](https://account.hungernet.dev/minecraft) with `/link` in game. The bot can give those who did a Discord role.
+
+1. In Discord, open **Server Settings → Roles**. Turn on **Manage Roles** for the bot's role, and drag it above the role you want to give.
+2. Run `/<bot-id> linked-role set` and choose the role. `/<bot-id> linked-role clear` stops giving it and takes it back.
 
 To get the role, a player types `/link` in game, opens the link while signed in to HungerNet, and connects Discord to the same HungerNet account. The bot checks every 5 minutes, so the role can take that long to appear or go away. It also returns by itself when a linked member rejoins the Discord server.
 
@@ -151,16 +167,16 @@ To get the role, a player types `/link` in game, opens the link while signed in 
 
 ## Commands
 
-- `/settings show`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. Use `/bot-id oxide channel` or `/bot-id oxide clear` to configure Oxide notifications for a specific server, and `/bot-id faf channel` or `/bot-id faf clear` for Feast and Famine notifications (only when that integration is enabled and the server has a `faf-id`). `/bot-id linked-role set` and `/bot-id linked-role clear` manage the [linked player role](#linked-player-role-optional) (only when the server has a HungerNet token). Access is controlled by `data/permissions.yaml`.
+- `/settings show`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. Use `/bot-id oxide channel` or `/bot-id oxide clear` to configure Oxide notifications for a specific server, and `/bot-id faf channel` or `/bot-id faf clear` for Feast and Famine notifications (only when that integration is enabled and the server has a `faf-id`). `/bot-id linked-role set` and `/bot-id linked-role clear` manage the [linked player role](#linked-player-role) (only when the server has a HungerNet token). Access is controlled by `data/permissions.yaml`.
 - Settings are independent per Discord server. Without a notification channel, the bot skips its ready notification. Oxide channels are configured separately for each server, and the alert owner is only mentioned in critical alerts.
-- Each configured YAML server name becomes a top-level command group, such as `/smp status`, `/smp players`, and `/smp power`.
+- Each configured YAML server name becomes a top-level command group, such as `/smp status`, `/smp players`, and `/smp power`. Servers with a HungerNet token also have [`/smp top`](#leaderboards).
 - CalagoAPI-backed servers expose `/bot-id power`; HungerBridge-only servers omit panel power controls. Both server types expose bridge-backed `/bot-id players`, `/bot-id statistics`, and `/bot-id admin run` when configured as Minecraft servers. On other CalagoAPI-backed servers, `/bot-id admin run` sends the command through the panel, which returns no output.
 - `/smp admin run` and `/smp admin statistics` are controlled by their `smp.admin` permission node.
 - `/github link`, `/github unlink`, `/github list`, and `/github route` manage repository destinations and use their respective `github.*` wildcard or exact nodes. Routing a category of a repository that is not linked delivers only that category; use `/github link` to receive the rest.
 - `/post <name>` publishes a configured `.md` or `.yaml` file to the channel where it is invoked and uses the `post` node.
 - `/permissions check` lets the server owner or a Discord Administrator check whether a member can use a command. Enter paths such as `/smp players` or `smp.players`.
 - `/ping` and `/help` provide bot status and command guidance.
-- Commands that were previously ephemeral accept `ephemeral: false` to make their response public. The default remains `ephemeral: true`.
+- Commands that were previously ephemeral accept `ephemeral: false` to make their response public. The default remains `ephemeral: true`. `/bot-id top` is the other way round: public, unless you set `ephemeral: true`.
 
 The shared webhook server handles GitHub at `/github/webhook` and HungerBridge at `/webhook`. Configure GitHub with `webhook-secrets.github`; HungerCore requests use `webhook-secrets.hungercore` in the `X-Webhook-Token` header.
 

@@ -3,7 +3,7 @@ from typing import Optional
 
 from mapres import datamap
 
-from ..linkedrole import HungerNetSettings
+from ..hungernet import HungerNetSettings
 
 
 @datamap.braces.config(recursive=True)
