@@ -1,4 +1,4 @@
 run: true
-version: '1.0-alpha.31'
+version: '1.0-alpha.32'
 description: |
   - Releases are now published only after every test passes; the bot itself is unchanged
