@@ -10,7 +10,34 @@ permissions:
   id-token: write
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        python-version: ['3.12', '3.13']  # The versions the egg offers.
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # Servers install from uv.lock; --locked also fails if it is out of date.
+      - name: Install HungerNet Bot
+        run: |
+          pip install uv
+          uv sync --locked --extra dev --python "$(command -v python3)"
+
+      - name: Run tests
+        run: .venv/bin/python -m pytest
+
   release:
+    needs: test
     runs-on: ubuntu-latest
     if: ${{ !contains(github.event.head_commit.message, 'Merge pull request') }}
 

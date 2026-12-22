@@ -6,7 +6,7 @@ The PTDL_v2 egg is [egg/egg-hungernetbot.json](../../egg/egg-hungernetbot.json).
 
 The bot requires HungerCore `>=1.0.dev7` and MapRes `>=3.0b11`. Older MapRes versions fail on ordinary text that contains colons, such as `12:34:56`. These compatible releases are available on PyPI and are pinned by [uv.lock](../../uv.lock).
 
-When changing package constraints, regenerate the Bot lockfile with `uv lock` and validate it with `uv sync --frozen --no-dev` before updating the egg.
+When changing package constraints, regenerate the Bot lockfile with `uv lock` and validate it with `uv sync --frozen --no-dev` before updating the egg. Every push runs the tests with the locked packages first, and nothing is released if a test fails or `uv.lock` is out of date.
 
 ## Setup
 
