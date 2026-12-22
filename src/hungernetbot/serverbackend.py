@@ -33,7 +33,10 @@ class ServerRuntime:
 
     def sendCommand(self, command, show_console=False):
         if self.panel_server is not None:
-            return self.panel_server.sendCommand(command, show_console=show_console)
+            if self.config.minecraft_server:
+                return self.panel_server.sendCommand(command, show_console=show_console)
+            self.panel_server.sendCommand(command)
+            return 'Command sent. The panel does not return its output.'
         return self.bridge_client.runCommand(command, show_console=show_console)
 
     def powerAction(self, action):
@@ -93,7 +96,7 @@ class ServerRuntime:
         return {key: value for key, value in fields.items() if value is not None}
 
     def close(self):
-        if self.panel_server is not None:
+        if self.panel_server is not None and self.config.minecraft_server:
             self.panel_server.closeBridge()
         if self.bridge_client is not None:
             self.bridge_client.close()

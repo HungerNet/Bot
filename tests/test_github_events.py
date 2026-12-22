@@ -97,6 +97,21 @@ def testFailedWorkflowShowsOwnerLabelWhenUnset():
     assert embed.description == 'OWNER'
 
 
+def testPushShowsFullBranchNameAndSkipsOnlyPrereleaseBranches():
+    def push(branch):
+        return buildEventEmbed('push', {
+            'ref': f'refs/heads/{branch}',
+            'repository': {'name': 'demo'},
+            'commits': [{'id': 'abcdef1234567890', 'message': 'Change'}],
+        }, None)[1]
+
+    assert push('main').title.endswith('pushed to `main`')
+    for branch in ('feature/login', 'fix/on-device', 'user-developer', 'alpha-beta-testing/ui'):
+        assert push(branch).title.endswith(f'pushed to `{branch}`')
+    for branch in ('1.0-dev', 'release/2.0-Alpha.3', 'v3-beta2'):
+        assert push(branch) is None
+
+
 def testOnlyFailedWorkflowsPingTheOwner():
     class FakeChannel(discord.abc.Messageable):
         def __init__(self):

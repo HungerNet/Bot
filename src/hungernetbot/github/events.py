@@ -1,9 +1,11 @@
+import re
 from datetime import datetime, timezone
 
 import discord
 from mapres import res
 
 
+PRERELEASE_BRANCH = re.compile(r'-(dev|alpha|beta)(?![a-z])')
 FAILED_CONCLUSIONS = {'failure', 'timed_out', 'startup_failure'}
 
 
@@ -123,8 +125,8 @@ def _build_push(payload):
     if ref.startswith('refs/tags/'):
         return None, False
 
-    branch = ref.rsplit('/', 1)[-1] if ref else '?'
-    if any(tag in branch.lower() for tag in ('-dev', '-alpha', '-beta')):
+    branch = ref.removeprefix('refs/heads/') or '?'
+    if PRERELEASE_BRANCH.search(branch.rsplit('/', 1)[-1].lower()):
         return None, False
 
     commits = payload.get('commits') or []

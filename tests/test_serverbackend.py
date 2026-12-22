@@ -1,6 +1,8 @@
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from calagoapi import Panel, Server
 
 from hungernetbot.serverbackend import ServerRuntime
 
@@ -44,3 +46,28 @@ def testCalagoRuntimeKeepsPanelPowerAndStats():
     assert runtime.calagoapi_enabled is True
     runtime.powerAction('restart')
     panel_server.powerAction.assert_called_once_with('restart')
+
+
+def testNonMinecraftPanelServerRunsCommandsAndCloses():
+    panel = Panel(url='https://panel.example.test', api_key='key')
+    panel.api.servers.command = Mock(return_value=None)
+    runtime = ServerRuntime(
+        config=SimpleNamespace(minecraft_server=False),
+        panel_server=Server(panel, 'proxy-id', 'Proxy'),
+    )
+
+    assert 'Command sent' in runtime.sendCommand('glist')
+    panel.api.servers.command.assert_called_once_with('proxy-id', 'glist')
+    runtime.close()
+    panel.close()
+
+
+def testMinecraftPanelServerReturnsOutputAndClosesItsBridge():
+    panel_server = Mock()
+    panel_server.sendCommand.return_value = 'Done'
+    runtime = ServerRuntime(config=SimpleNamespace(minecraft_server=True), panel_server=panel_server)
+
+    assert runtime.sendCommand('list') == 'Done'
+    panel_server.sendCommand.assert_called_once_with('list', show_console=False)
+    runtime.close()
+    panel_server.closeBridge.assert_called_once_with()

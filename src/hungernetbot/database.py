@@ -331,16 +331,19 @@ class Database:
     async def resolveTargetChannel(self, link, event_type):
         async with self._conn().execute(
             '''
-            SELECT channel_id FROM channel_routes
-            WHERE guild_id = ? AND owner = ? AND name = ? AND event_type = ?
+            SELECT event_type, channel_id FROM channel_routes
+            WHERE guild_id = ? AND owner = ? AND name = ?
             ''',
-            (link.guild_id, link.owner, link.name, event_type),
+            (link.guild_id, link.owner, link.name),
         ) as cursor:
-            route = await cursor.fetchone()
-        if route is not None:
-            return route['channel_id']
+            routes = {row['event_type']: row['channel_id'] for row in await cursor.fetchall()}
+        if event_type in routes:
+            return routes[event_type]
         if link.channel_id is not None:
             return link.channel_id
+        if routes:
+            # Only some categories were routed; the guild default may belong to another repository.
+            return None
         async with self._conn().execute(
             'SELECT default_channel_id FROM guilds WHERE guild_id = ?',
             (link.guild_id,),

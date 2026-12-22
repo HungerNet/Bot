@@ -5,10 +5,14 @@ from ..embeds import brandedEmbed
 
 
 def registerSettingsCommands(bot):
-    group = app_commands.Group(name='settings', description='Configure this Discord server for the bot.')
+    # Discord only honours guild_only on the top-level group, not on its subcommands.
+    group = app_commands.Group(
+        name='settings',
+        description='Configure this Discord server for the bot.',
+        guild_only=True,
+    )
 
     @group.command(name='show', description='Show this server’s bot settings.')
-    @app_commands.guild_only()
     async def show(interaction: discord.Interaction, ephemeral: bool = True):
         settings = await bot.database.getGuildSettings(interaction.guild_id)
         channel = (
@@ -28,7 +32,6 @@ def registerSettingsCommands(bot):
 
     @group.command(name='notification-channel', description='Set where bot notifications are sent.')
     @app_commands.describe(channel='Text channel for the bot ready notification')
-    @app_commands.guild_only()
     async def setNotificationChannel(interaction: discord.Interaction, channel: discord.TextChannel, ephemeral: bool = True):
         await bot.database.setGuildSetting(
             interaction.guild_id,
@@ -42,7 +45,6 @@ def registerSettingsCommands(bot):
 
     @group.command(name='owner', description='Set the user mentioned in critical alerts for this server.')
     @app_commands.describe(user='User to mention in critical server alerts')
-    @app_commands.guild_only()
     async def setOwner(interaction: discord.Interaction, user: discord.User, ephemeral: bool = True):
         await bot.database.setGuildSetting(interaction.guild_id, 'owner_user_id', user.id)
         await interaction.response.send_message(
@@ -56,7 +58,6 @@ def registerSettingsCommands(bot):
         app_commands.Choice(name='Notification channel', value='notification_channel_id'),
         app_commands.Choice(name='Alert owner', value='owner_user_id'),
     ])
-    @app_commands.guild_only()
     async def clear(interaction: discord.Interaction, setting: app_commands.Choice[str], ephemeral: bool = True):
         await bot.database.setGuildSetting(interaction.guild_id, setting.value, None)
         await interaction.response.send_message(

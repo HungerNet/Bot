@@ -61,8 +61,7 @@ def testBotStartsWhilePanelIsDownAndWarnsPerServer(monkeypatch, tmp_path, caplog
             assert smp.getAddress() == 'mc.example.test:25565'
             assert smp.getBridgeUrl() == 'https://api.example.test'
         finally:
-            bot.panel.close()
-            await bot.database.close()
+            await bot.close()
 
     asyncio.run(verify())
 

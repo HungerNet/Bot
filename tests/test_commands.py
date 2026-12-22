@@ -6,8 +6,10 @@ import discord
 from discord.ext import commands
 
 from hungernetbot.commands import registerCommands, registerPostCommand
+from hungernetbot.commands.github import registerGithubCommands
 from hungernetbot.commands.permissions import registerPermissionCommands
 from hungernetbot.commands.restart import RestartConfirmationView, registerRestartCommand
+from hungernetbot.commands.server import registerServerCommands
 
 
 def testRegistersPublicAndDynamicServerCommandGroups():
@@ -197,3 +199,54 @@ def testRestartCommandRequiresExplicitConfirmation():
     kwargs = interaction.response.send_message.call_args.kwargs
     assert kwargs['ephemeral'] is False
     assert isinstance(kwargs['view'], RestartConfirmationView)
+
+
+def testServerSettingsCommandsAreNotOfferedInDirectMessages():
+    bot = commands.Bot(command_prefix='!', intents=discord.Intents.none())
+    bot.settings = SimpleNamespace(servers=[])
+    bot.servers = {}
+    bot.bot_server = None
+    registerCommands(bot)
+
+    for name in ('github', 'settings', 'permissions', 'post'):
+        # Checks what is sent to Discord, which ignores this setting on subcommands.
+        assert bot.tree.get_command(name).to_dict(bot.tree)['dm_permission'] is False, name
+
+
+def testGithubLinkSavesTheThreadItIsUsedIn():
+    bot = commands.Bot(command_prefix='!', intents=discord.Intents.none())
+    bot.database = SimpleNamespace(linkRepo=AsyncMock())
+    registerGithubCommands(bot)
+    link = bot.tree.get_command('github').get_command('link')
+    interaction = SimpleNamespace(
+        guild_id=10,
+        channel=SimpleNamespace(id=555, mention='<#555>'),
+        response=SimpleNamespace(send_message=AsyncMock()),
+    )
+
+    asyncio.run(link.callback(interaction, 'owner/demo'))
+
+    bot.database.linkRepo.assert_awaited_once_with(10, 'owner', 'demo', 555)
+
+
+def testPlayersFitsEveryonesNamesWithinDiscordsLimit():
+    bot = commands.Bot(command_prefix='!', intents=discord.Intents.none())
+    smp = SimpleNamespace(
+        name='smp', bot_id='smp', display_name='SMP', description='SMP',
+        calagoapi_enabled=False, minecraft_server=True,
+    )
+    names = [f'Player_Number_{n:02}' for n in range(80)]
+    bot.settings = SimpleNamespace(servers=[smp])
+    bot.servers = {'smp': SimpleNamespace(getPlayerStats=lambda: {'count': 80, 'players': names})}
+    registerServerCommands(bot)
+    players = bot.tree.get_command('smp').get_command('players')
+    interaction = SimpleNamespace(
+        response=SimpleNamespace(defer=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+
+    asyncio.run(players.callback(interaction))
+
+    fields = interaction.followup.send.call_args.kwargs['embed'].fields
+    assert fields[0].value == '80'
+    assert len(fields[1].value) <= 1024

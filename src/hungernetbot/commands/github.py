@@ -77,11 +77,15 @@ class GithubCategoryView(discord.ui.View):
 
 
 def registerGithubCommands(bot):
-    group = app_commands.Group(name='github', description='Manage GitHub repositories and event routing.')
+    # Discord only honours guild_only on the top-level group, not on its subcommands.
+    group = app_commands.Group(
+        name='github',
+        description='Manage GitHub repositories and event routing.',
+        guild_only=True,
+    )
 
     @group.command(name='link', description='Link a GitHub repository to this server.')
     @app_commands.describe(repository='owner/name or a GitHub URL', channel='Default event channel')
-    @app_commands.guild_only()
     async def link(interaction: discord.Interaction, repository: str, channel: discord.TextChannel = None, ephemeral: bool = True):
         try:
             owner, name = parseRepository(repository)
@@ -89,8 +93,7 @@ def registerGithubCommands(bot):
             await interaction.response.send_message(str(exc), ephemeral=ephemeral)
             return
         target = channel or interaction.channel
-        channel_id = target.id if isinstance(target, discord.TextChannel) else None
-        await bot.database.linkRepo(interaction.guild_id, owner, name, channel_id)
+        await bot.database.linkRepo(interaction.guild_id, owner, name, target.id if target else None)
         destination = target.mention if target else 'no default channel'
         await interaction.response.send_message(
             embed=brandedEmbed(':user_plus: Repository linked', {'Repository': f'`{owner}/{name}`', 'Channel': destination}),
@@ -99,7 +102,6 @@ def registerGithubCommands(bot):
 
     @group.command(name='unlink', description='Unlink a repository from this server.')
     @app_commands.describe(repository='owner/name or a GitHub URL')
-    @app_commands.guild_only()
     async def unlink(interaction: discord.Interaction, repository: str, ephemeral: bool = True):
         try:
             owner, name = parseRepository(repository)
@@ -114,7 +116,6 @@ def registerGithubCommands(bot):
         )
 
     @group.command(name='list', description='List repositories linked to this server.')
-    @app_commands.guild_only()
     async def listRepositories(interaction: discord.Interaction, ephemeral: bool = True):
         repositories = await bot.database.listRepos(interaction.guild_id)
         if not repositories:
@@ -132,7 +133,6 @@ def registerGithubCommands(bot):
         await interaction.response.send_message(embed=embed, ephemeral=ephemeral)
 
     @group.command(name='category', description='Select GitHub event categories and release channels for this server.')
-    @app_commands.guild_only()
     async def category(interaction: discord.Interaction, ephemeral: bool = True):
         selected_categories = {
             category
@@ -157,7 +157,6 @@ def registerGithubCommands(bot):
     @group.command(name='route', description='Route one GitHub event category to a channel.')
     @app_commands.describe(repository='owner/name or a GitHub URL', category='GitHub event category', channel='Destination channel')
     @app_commands.choices(category=[app_commands.Choice(name=value.title(), value=value) for value in EVENT_CATEGORIES])
-    @app_commands.guild_only()
     async def route(
         interaction: discord.Interaction,
         repository: str,

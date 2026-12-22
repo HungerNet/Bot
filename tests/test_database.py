@@ -138,3 +138,23 @@ def testReleaseChannelsDefaultToStableAndAreStoredPerGuild(tmp_path):
         await database.close()
 
     asyncio.run(verify())
+
+
+def testRoutedRepositoryDoesNotUseAnotherRepositorysChannel(tmp_path):
+    async def verify():
+        database = Database(tmp_path / 'routes.sqlite3')
+        await database.connect()
+        await database.linkRepo(10, 'owner', 'first', 100)
+        await database.setChannelRoute(10, 'owner', 'second', 'pulls', 200)
+
+        second = (await database.findRepoLinks('owner', 'second'))[0]
+        assert await database.resolveTargetChannel(second, 'pulls') == 200
+        assert await database.resolveTargetChannel(second, 'pushes') is None
+
+        await database.linkRepo(10, 'owner', 'second', 300)
+        second = (await database.findRepoLinks('owner', 'second'))[0]
+        assert await database.resolveTargetChannel(second, 'pulls') == 200
+        assert await database.resolveTargetChannel(second, 'pushes') == 300
+        await database.close()
+
+    asyncio.run(verify())

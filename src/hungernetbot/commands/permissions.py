@@ -21,14 +21,18 @@ def _normalize_command_path(value):
 
 
 def registerPermissionCommands(bot):
-    group = app_commands.Group(name='permissions', description='Inspect command permissions.')
+    # Discord only honours guild_only on the top-level group, not on its subcommands.
+    group = app_commands.Group(
+        name='permissions',
+        description='Inspect command permissions.',
+        guild_only=True,
+    )
 
     @group.command(name='check', description='Check whether a member can use a slash command.')
     @app_commands.describe(
         member='Member whose permissions to check',
         command='Slash command, such as /smp players',
     )
-    @app_commands.guild_only()
     async def check(interaction: discord.Interaction, member: discord.Member, command: str, ephemeral: bool = True):
         if (
             interaction.user.id != interaction.guild.owner_id
