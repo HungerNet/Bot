@@ -14,6 +14,7 @@ from .database import Database
 from .embeds import brandedEmbed, statusEmoji
 from .github import createGithubRouter
 from .github.dispatcher import GitHubDispatcher
+from .linkedrole import LinkedRoles
 from .permissions import PermissionCommandTree, PermissionManager
 from .serverbackend import ServerRuntime
 from .webhooks import createBridgeWebhook
@@ -54,6 +55,7 @@ class HungerNetBot(commands.Bot):
         self.bot_server = None
         self.servers = {}
         self.bridge_webhook = None
+        self.linked_roles = None
         self._webhook_task = None
         self._panel_check_task = None
         self._ready_notification_sent = False
@@ -96,12 +98,17 @@ class HungerNetBot(commands.Bot):
                 runtime = ServerRuntime(server_config, bridge_client=bridge_client)
             self.servers[server_config.name] = runtime
 
+        if any(server_config.hungernet is not None for server_config in self.settings.servers):
+            self.linked_roles = LinkedRoles(self)
+
         registerCommands(self)
         dispatcher = GitHubDispatcher(self, self.database)
         self.bridge_webhook = createBridgeWebhook(self)
         self.bridge_webhook.app.include_router(createGithubRouter(self.settings, dispatcher))
         self._webhook_task = asyncio.create_task(self.bridge_webhook.start(), name='webhook-server')
         self._panel_check_task = asyncio.create_task(self._checkPanelServers(), name='panel-check')
+        if self.linked_roles is not None:
+            self.linked_roles.start()
 
         await _syncCommands(self.tree, self.settings.dev_guild_ids)
 
@@ -163,6 +170,8 @@ class HungerNetBot(commands.Bot):
             await asyncio.gather(self._webhook_task, return_exceptions=True)
         if self._panel_check_task is not None:
             self._panel_check_task.cancel()
+        if self.linked_roles is not None:
+            await self.linked_roles.close()
         for server in self.servers.values():
             server.close()
         if self.panel is not None:

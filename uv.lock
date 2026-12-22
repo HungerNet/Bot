@@ -1167,6 +1167,8 @@ name = "hungernetbot"
 version = "0.0.0"
 source = { editable = "." }
 dependencies = [
+    { name = "aiohttp", version = "3.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.10'" },
+    { name = "aiohttp", version = "3.14.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.10'" },
     { name = "aiosqlite" },
     { name = "calagoapi" },
     { name = "calagoapi-minecraft" },
@@ -1189,6 +1191,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "aiohttp" },
     { name = "aiosqlite" },
     { name = "calagoapi" },
     { name = "calagoapi-minecraft" },

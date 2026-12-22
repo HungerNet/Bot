@@ -20,6 +20,10 @@ servers:
         url: https://api.smp.com
         token-id: CHANGE_ME
         token-secret: CHANGE_ME
+    # Optional: a Discord role for players who linked their Minecraft account on HungerNet (/smp linked-role set).
+    # The token comes from HungerNet: Admin > Minecraft > the server > Connect the Discord bot.
+    # hungernet:
+    #   token: hnmb_...
 
   - bot-id: creative
     display-name: Creative

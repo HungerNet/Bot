@@ -24,6 +24,7 @@ keywords = [
 
 dependencies = [
     "discord.py>=2.4,<3",
+    "aiohttp",
     "hungercore>=1.0.dev7",
     "calagoapi",
     "calagoapi-minecraft",

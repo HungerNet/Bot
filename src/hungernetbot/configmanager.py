@@ -3,6 +3,7 @@ import re
 from mapres.configloader import loadConfig
 
 from .configclasses.server import ServerConfig, ServerSettings
+from .linkedrole import parseHungerNetConfig
 
 
 class ServerConfigManager:
@@ -50,6 +51,8 @@ class ServerConfigManager:
                 if faf_id in faf_ids:
                     raise ValueError(f'{label}.faf-id is duplicated: {faf_id}')
                 faf_ids.add(faf_id)
+
+            hungernet = parseHungerNetConfig(entry.get('hungernet'), f'{label}.hungernet')
 
             panel_enabled = entry.get('calagoapi-enabled')
             if not isinstance(panel_enabled, bool):
@@ -137,6 +140,7 @@ class ServerConfigManager:
                 bridge_url=bridge_values[0],
                 bridge_token_id=bridge_values[1],
                 bridge_token_secret=secret,
+                hungernet=hungernet,
             ))
 
         return servers

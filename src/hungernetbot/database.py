@@ -26,6 +26,21 @@ CREATE TABLE IF NOT EXISTS guild_server_faf_channels (
     PRIMARY KEY (guild_id, bot_id)
 );
 
+CREATE TABLE IF NOT EXISTS guild_server_linked_roles (
+    guild_id INTEGER NOT NULL,
+    bot_id TEXT NOT NULL,
+    role_id INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, bot_id)
+);
+
+CREATE TABLE IF NOT EXISTS linked_role_grants (
+    guild_id INTEGER NOT NULL,
+    bot_id TEXT NOT NULL,
+    role_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, bot_id, role_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS guild_settings (
     guild_id INTEGER PRIMARY KEY,
     notification_channel_id INTEGER,
@@ -253,6 +268,68 @@ class Database:
         async with self._conn().execute(
             'SELECT guild_id, channel_id FROM guild_server_faf_channels WHERE bot_id = ?',
             (bot_id.lower(),),
+        ) as cursor:
+            return [dict(row) for row in await cursor.fetchall()]
+
+    async def setServerLinkedRole(self, guild_id, bot_id, role_id):
+        await self._conn().execute(
+            'INSERT INTO guild_server_linked_roles (guild_id, bot_id, role_id) '
+            'VALUES (?, ?, ?) '
+            'ON CONFLICT(guild_id, bot_id) DO UPDATE SET role_id = excluded.role_id',
+            (guild_id, bot_id.lower(), role_id),
+        )
+        await self._conn().commit()
+
+    async def clearServerLinkedRole(self, guild_id, bot_id):
+        await self._conn().execute(
+            'DELETE FROM guild_server_linked_roles WHERE guild_id = ? AND bot_id = ?',
+            (guild_id, bot_id.lower()),
+        )
+        await self._conn().commit()
+
+    async def getServerLinkedRole(self, guild_id, bot_id):
+        async with self._conn().execute(
+            'SELECT role_id FROM guild_server_linked_roles WHERE guild_id = ? AND bot_id = ?',
+            (guild_id, bot_id.lower()),
+        ) as cursor:
+            row = await cursor.fetchone()
+        return row['role_id'] if row else None
+
+    async def listLinkedRoleGuilds(self, bot_id):
+        '''Guilds with a linked-player role, or where the bot still has to take one back.'''
+        async with self._conn().execute(
+            'SELECT guild_id FROM guild_server_linked_roles WHERE bot_id = ? '
+            'UNION SELECT guild_id FROM linked_role_grants WHERE bot_id = ? ORDER BY guild_id',
+            (bot_id.lower(), bot_id.lower()),
+        ) as cursor:
+            return [row['guild_id'] for row in await cursor.fetchall()]
+
+    async def addLinkedRoleGrant(self, guild_id, bot_id, role_id, user_id):
+        await self._conn().execute(
+            'INSERT INTO linked_role_grants (guild_id, bot_id, role_id, user_id) '
+            'VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
+            (guild_id, bot_id.lower(), role_id, user_id),
+        )
+        await self._conn().commit()
+
+    async def removeLinkedRoleGrant(self, guild_id, bot_id, role_id, user_id):
+        await self._conn().execute(
+            'DELETE FROM linked_role_grants WHERE guild_id = ? AND bot_id = ? AND role_id = ? AND user_id = ?',
+            (guild_id, bot_id.lower(), role_id, user_id),
+        )
+        await self._conn().commit()
+
+    async def forgetLinkedRole(self, guild_id, bot_id, role_id):
+        await self._conn().execute(
+            'DELETE FROM linked_role_grants WHERE guild_id = ? AND bot_id = ? AND role_id = ?',
+            (guild_id, bot_id.lower(), role_id),
+        )
+        await self._conn().commit()
+
+    async def listLinkedRoleGrants(self, guild_id, bot_id):
+        async with self._conn().execute(
+            'SELECT role_id, user_id FROM linked_role_grants WHERE guild_id = ? AND bot_id = ?',
+            (guild_id, bot_id.lower()),
         ) as cursor:
             return [dict(row) for row in await cursor.fetchall()]
 

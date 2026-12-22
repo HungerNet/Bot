@@ -121,9 +121,37 @@ Then link each Minecraft server and pick a channel:
 
 The bot handles two events. `faf_state_changed` posts an embed with the server, the new and previous state, the cause, the next roll and, optionally, the effects. `faf_webhook_test` is sent by `/faf debug webhook` in game. Requests with a wrong token get HTTP 401, as with other HungerCore webhooks. Events for a `faf_id` that no server uses are ignored.
 
+### Linked player role (optional)
+
+Players can link their Minecraft account to [HungerNet](https://account.hungernet.dev/minecraft) with `/link` in game. The bot can give those who did a Discord role. It is off until a server in `data/server.yaml` has a HungerNet token; without one, the bot registers no `linked-role` commands and never contacts HungerNet.
+
+1. In HungerNet's admin, open **Minecraft**, choose the server, select **Connect the Discord bot**, and copy the token. It is shown once.
+2. Add it to that server in `data/server.yaml`, then restart the bot:
+
+   ```yaml
+   servers:
+     - bot-id: smp
+       # ...
+       hungernet:
+         token: hnmb_replace-with-the-token
+         # api-url: https://api.hungernet.dev/api/v1   # the default
+   ```
+
+3. In Discord, open **Server Settings → Roles**. Turn on **Manage Roles** for the bot's role, and drag it above the role you want to give.
+4. Run `/<bot-id> linked-role set` and choose the role. `/<bot-id> linked-role clear` stops giving it and takes it back.
+
+To get the role, a player types `/link` in game, opens the link while signed in to HungerNet, and connects Discord to the same HungerNet account. The bot checks every 5 minutes, so the role can take that long to appear or go away. It also returns by itself when a linked member rejoins the Discord server.
+
+- The bot only takes the role from members it gave it to. Members who got it by hand keep it.
+- Every player can link an account, so the bot refuses roles with staff permissions such as Ban Members, and roles that `data/permissions.yaml` lets use staff commands. It also stops giving a role that gets them later.
+- While HungerNet is unreachable or refuses the token, nobody's role changes. The log says so once, and again when it works.
+- If more than half of the members with the role (and more than five) are suddenly no longer linked, the bot waits an hour before taking it back, in case that is a mistake.
+- Run `/<bot-id> linked-role clear` before you remove the token from `server.yaml`. Otherwise members keep the role.
+- The bot does not need the privileged Server Members intent for this.
+
 ## Commands
 
-- `/settings show`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. Use `/bot-id oxide channel` or `/bot-id oxide clear` to configure Oxide notifications for a specific server, and `/bot-id faf channel` or `/bot-id faf clear` for Feast and Famine notifications (only when that integration is enabled and the server has a `faf-id`). Access is controlled by `data/permissions.yaml`.
+- `/settings show`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. Use `/bot-id oxide channel` or `/bot-id oxide clear` to configure Oxide notifications for a specific server, and `/bot-id faf channel` or `/bot-id faf clear` for Feast and Famine notifications (only when that integration is enabled and the server has a `faf-id`). `/bot-id linked-role set` and `/bot-id linked-role clear` manage the [linked player role](#linked-player-role-optional) (only when the server has a HungerNet token). Access is controlled by `data/permissions.yaml`.
 - Settings are independent per Discord server. Without a notification channel, the bot skips its ready notification. Oxide channels are configured separately for each server, and the alert owner is only mentioned in critical alerts.
 - Each configured YAML server name becomes a top-level command group, such as `/smp status`, `/smp players`, and `/smp power`.
 - CalagoAPI-backed servers expose `/bot-id power`; HungerBridge-only servers omit panel power controls. Both server types expose bridge-backed `/bot-id players`, `/bot-id statistics`, and `/bot-id admin run` when configured as Minecraft servers. On other CalagoAPI-backed servers, `/bot-id admin run` sends the command through the panel, which returns no output.

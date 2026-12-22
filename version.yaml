@@ -1,4 +1,4 @@
 run: true
 version: '1.0-alpha.32'
 description: |
-  - Releases are now published only after every test passes; the bot itself is unchanged
+  - The bot can give a Discord role to players who linked their Minecraft account on HungerNet. It is off until you add a `hungernet` token to a server in `server.yaml`; then choose the role with `/<server> linked-role set`

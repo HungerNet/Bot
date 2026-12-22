@@ -3,6 +3,8 @@ from typing import Optional
 
 from mapres import datamap
 
+from ..linkedrole import HungerNetSettings
+
 
 @datamap.braces.config(recursive=True)
 class ServerConfig:
@@ -28,6 +30,7 @@ class ServerSettings:
     bridge_url: Optional[str] = None
     bridge_token_id: Optional[str] = None
     bridge_token_secret: Optional[str] = None
+    hungernet: Optional[HungerNetSettings] = None
 
 
 class fallbacks:
