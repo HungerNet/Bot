@@ -1,5 +1,5 @@
 run: true
-version: '1.0-alpha.34'
+version: '1.0-alpha.35'
 description: |
   - Fixed: `/<server> top` no longer shows backslashes in player names such as `YaBoi_Benji`
   - Fixed: `/<server> players` shows the underscores in names such as `_Sam_`, instead of italic text
