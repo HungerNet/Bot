@@ -1,4 +1,14 @@
 run: true
 version: '1.0-alpha.34'
 description: |
-  - New: `/<server> top` shows a server's HungerNet leaderboards in Discord, for this week, this month or all time. It needs the `hungernet` token in `server.yaml`, and members can use it once `permissions.yaml` gives them `<server>.top`
+  - Fixed: `/<server> top` no longer shows backslashes in player names such as `YaBoi_Benji`
+  - Fixed: `/<server> players` shows the underscores in names such as `_Sam_`, instead of italic text
+  - Fixed: GitHub releases with a tag such as `on-device-1.0` are no longer taken for prereleases. Releases marked as a prerelease on GitHub now count as beta if their tag does not say `-dev`, `-alpha` or `-beta`
+  - Fixed: `/help` lists the right commands for each server, and works with many servers
+  - Fixed: setting or clearing an Oxide or Feast and Famine channel in a direct message now says that it needs a Discord server
+  - Fixed: one failed Discord request no longer delays the linked player role for everyone else
+  - Fixed: a push by GitHub Actions with an empty commit message caused an error
+  - Broken settings and a wrong bot token are now explained in the log, instead of a Python error
+  - Alerts no longer say "OWNER" when no alert owner is set
+  - Polls in posts can last up to 32 days (768 hours)
+  - Python 3.10 or newer is required; 3.9 never worked

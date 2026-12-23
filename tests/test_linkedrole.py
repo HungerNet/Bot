@@ -798,6 +798,67 @@ def testAnUnclearFailureKeepsTheRecordSoTheRoleCanBeTakenBack(tmp_path):
     _run(scenario)
 
 
+def testOneFailedRequestDoesNotDelayTheOthers(tmp_path):
+    async def scenario():
+        guild = FakeGuild(members=range(1, 7))
+        async with Setup(tmp_path, guild) as setup:
+            setup.links = frozenset({1, 2, 3})
+            await setup.set()
+
+            guild.people[1].refuse = guild.people[4].refuse = _httpError(discord.HTTPException, 500, 'server error')
+            result = await setup.sync.syncGuild(setup.server, guild, frozenset({4, 5, 6}))
+            assert (result.taken, result.kept, result.given, result.problem.kind) == (2, 1, 2, 'discord')
+            assert guild.having() == {1, 5, 6}
+
+            guild.people[1].refuse = guild.people[4].refuse = None
+            result = await setup.sync.syncGuild(setup.server, guild, frozenset({4, 5, 6}))
+            assert result.problem is None
+            assert guild.having() == {4, 5, 6}
+
+    _run(scenario)
+
+
+def testSeveralFailedRequestsInARowEndTheSync(tmp_path):
+    async def scenario():
+        guild = FakeGuild(members=range(1, 10))
+        tried = []
+
+        async def changed(action, member, role):
+            tried.append(member.id)
+            raise ConnectionResetError('closed')
+
+        guild.changed = changed
+        async with Setup(tmp_path, guild) as setup:
+            setup.links = frozenset(range(1, 10))
+            assert (await setup.set()).problem.kind == 'discord'
+            assert len(tried) == 3
+
+    _run(scenario)
+
+
+def testAFailedAbsenceCheckDoesNotDelayTheOthers(tmp_path):
+    async def scenario():
+        guild = FakeGuild(members=[1, 2, 3])
+        async with Setup(tmp_path, guild) as setup:
+            setup.links = frozenset({1, 2})
+            await setup.set()
+            guild.missed = {1, 2}
+            fetch = guild.fetch_member
+
+            async def fetch_member(user_id):
+                if user_id == 1:
+                    raise _httpError(discord.HTTPException, 500, 'server error')
+                return await fetch(user_id)
+
+            guild.fetch_member = fetch_member
+            result = await setup.sync.syncGuild(setup.server, guild, frozenset({3}))
+            assert (result.taken, result.kept, result.given, result.problem.kind) == (1, 1, 1, 'discord')
+            assert guild.having() == {1, 3}
+            assert await setup.grants() == {(LINKED, 1), (LINKED, 3)}
+
+    _run(scenario)
+
+
 @pytest.mark.parametrize('error', [asyncio.TimeoutError(), discord.ClientException('closed'), ConnectionResetError()])
 def testAFailedMemberLookupChangesNothing(tmp_path, error):
     async def scenario():

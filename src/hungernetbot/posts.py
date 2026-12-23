@@ -7,6 +7,7 @@ import yaml
 from mapres import res
 
 
+MAX_POLL_HOURS = 32 * 24  # Discord's limit is 32 days.
 _ALLOWED_POST_KEYS = {
     'content',
     'embeds',
@@ -167,8 +168,8 @@ def _build_poll(value):
         raise ValueError('A poll requires a non-empty question.')
     if not isinstance(answers, list) or not 2 <= len(answers) <= 10:
         raise ValueError('A poll requires between 2 and 10 answers.')
-    if not isinstance(duration, int) or not 1 <= duration <= 32:
-        raise ValueError('Poll duration must be from 1 to 32 hours.')
+    if not isinstance(duration, int) or not 1 <= duration <= MAX_POLL_HOURS:
+        raise ValueError(f'Poll duration must be from 1 to {MAX_POLL_HOURS} hours.')
     if not isinstance(multiple, bool):
         raise ValueError('Poll multiple must be true or false.')
 

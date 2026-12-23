@@ -1,5 +1,7 @@
+import discord
 import pytest
 
+from hungernetbot import runner
 from hungernetbot.config import EnvironmentSettings
 from hungernetbot.settings import SettingsManager
 
@@ -153,3 +155,46 @@ def testSettingsRejectInvalidHungerbridgeSecret(monkeypatch, tmp_path):
 
     with pytest.raises(ValueError, match='64 hexadecimal characters'):
         SettingsManager()
+
+
+SERVER = f'''servers:
+  - bot-id: smp
+    calagoapi-enabled: false
+    minecraft-server:
+      server-ip: smp.example.test
+      server-port: 25565
+      hungerbridge:
+        url: https://smp.example.test
+        token-id: bridge-token
+        token-secret: {'a' * 64}
+'''
+
+
+@pytest.mark.parametrize('broken, message', [
+    ({'config.yaml': 'bot: [\n'}, 'Could not read configuration'),
+    ({'config.yaml': 'calagoapi: false\nbot:\n'}, "Invalid configuration at 'bot'"),
+    ({'server.yaml': 'servers: [\n'}, 'Could not read server configuration'),
+    ({'permissions.yaml': 'users:\n  bob: [ping]\n'}, 'users IDs must be positive Discord IDs'),
+    ({}, 'Discord refused the bot token'),
+])
+def testStartupProblemsAreExplainedWithoutATraceback(monkeypatch, tmp_path, caplog, broken, message):
+    async def refuse(self, token):
+        raise discord.LoginFailure('Improper token has been passed.')
+
+    monkeypatch.setattr(discord.Client, 'login', refuse)
+    data_directory = tmp_path / 'data'
+    data_directory.mkdir()
+    _write_application_config(data_directory, calagoapi=False)
+    (data_directory / 'server.yaml').write_text(SERVER, encoding='utf-8')
+    for name, text in broken.items():
+        (data_directory / name).write_text(text, encoding='utf-8')
+    monkeypatch.setenv('DATABASE_PATH', str(data_directory / 'bot.sqlite3'))
+    monkeypatch.setenv('POSTS_DIRECTORY', str(tmp_path / 'posts'))
+
+    with pytest.raises(SystemExit) as error:
+        runner.main()
+
+    assert error.value.code == 1
+    errors = [record for record in caplog.records if record.levelname == 'ERROR']
+    assert len(errors) == 1 and errors[0].exc_info is None
+    assert message in errors[0].getMessage()

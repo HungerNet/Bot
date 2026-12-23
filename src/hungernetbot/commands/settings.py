@@ -20,7 +20,11 @@ def registerSettingsCommands(bot):
             if settings.notification_channel_id
             else 'Not configured; notifications will be skipped.'
         )
-        owner = f'<@{settings.owner_user_id}>' if settings.owner_user_id else 'OWNER'
+        owner = (
+            f'<@{settings.owner_user_id}>'
+            if settings.owner_user_id
+            else 'Not configured; critical alerts will mention nobody.'
+        )
         embed = brandedEmbed(
             ':settings_red: Server settings',
             {

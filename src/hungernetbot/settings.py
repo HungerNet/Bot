@@ -13,10 +13,11 @@ class SettingsManager:
 
         data_directory = self.database_path.parent
         self.permissions_path = data_directory / 'permissions.yaml'
-        self.application_config = loadConfig(
-            ApplicationConfig,
-            runtime_path=str(data_directory / 'config.yaml'),
-        )
+        config_path = data_directory / 'config.yaml'
+        try:
+            self.application_config = loadConfig(ApplicationConfig, runtime_path=str(config_path))
+        except Exception as exc:
+            raise ValueError(f'Could not read configuration {config_path}: {exc}') from exc
         self.config = self.application_config
 
         calagoapi = self.application_config.calagoapi

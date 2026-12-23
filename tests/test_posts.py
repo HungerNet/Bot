@@ -147,3 +147,15 @@ def testRequiresExtensionWhenNamesCollide(tmp_path):
 def testRejectsPathsOutsidePostsDirectory(tmp_path):
     with pytest.raises(ValueError, match='file names, not paths'):
         loadPost('../outside', tmp_path)
+
+
+@pytest.mark.parametrize('hours, accepted', [(1, True), (768, True), (0, False), (769, False)])
+def testPollsLastUpTo32Days(hours, accepted, tmp_path):
+    (tmp_path / 'vote.yaml').write_text(
+        f'poll:\n  question: Which map?\n  duration: {hours}\n  answers: [Old, New]\n', encoding='utf-8',
+    )
+    if accepted:
+        assert loadPost('vote', tmp_path).poll._to_dict()['duration'] == hours
+    else:
+        with pytest.raises(ValueError, match='from 1 to 768 hours'):
+            loadPost('vote', tmp_path)

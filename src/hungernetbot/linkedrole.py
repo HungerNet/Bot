@@ -22,7 +22,8 @@ logger = logging.getLogger(__name__)
 SYNC_SECONDS = 5 * 60
 QUERY_SIZE = 100  # Discord's limit for one member request.
 MAX_ABSENCE_CHECKS = 25  # Per sync; each one is a separate request.
-MAX_REFUSALS = 3
+MAX_FAILURES = 3  # In a row; then the next sync carries on.
+REQUEST_ERRORS = (discord.DiscordException, asyncio.TimeoutError, aiohttp.ClientError, OSError)
 
 # Losing more than half of the role's members at once is more likely a mistake (a restored
 # database, the wrong token) than players leaving, so it has to last this long to be believed.
@@ -110,6 +111,12 @@ def staffProblem(guild, role, permissions=None):
             'Remove that there, or choose another role.',
         )
     return None
+
+
+def _requestProblem(exc, action='change'):
+    if isinstance(exc, discord.Forbidden):
+        return Problem('forbidden', f'Discord does not let the bot {action} this role: {exc.text}')
+    return Problem('discord', f'Discord did not carry out a request: {str(exc) or type(exc).__name__}')
 
 
 @dataclass
@@ -246,9 +253,8 @@ class LinkedRoles:
                 await self._sync(server, guild, links, result)
             except _Stop as stop:
                 result.problem = stop.problem or result.problem
-            except (discord.DiscordException, asyncio.TimeoutError, aiohttp.ClientError, OSError) as exc:
-                details = str(exc) or type(exc).__name__
-                result.problem = Problem('discord', f'Discord did not carry out a request: {details}')
+            except REQUEST_ERRORS as exc:
+                result.problem = _requestProblem(exc)
             except Exception:
                 logger.exception('Could not update the linked player role of %s.', server.name)
                 result.problem = Problem('error', 'An unexpected error happened; the bot’s log has the details.')
@@ -316,15 +322,32 @@ class LinkedRoles:
             members.update((member.id, member) for member in found)
         return members
 
-    async def _recheck(self, guild, user_ids):
+    async def _recheck(self, guild, user_ids, result):
         '''Asks for missing members one by one, which gives a definite answer: a member, or None for left.'''
         answers = {}
+        failures = 0
         for user_id in sorted(user_ids)[:MAX_ABSENCE_CHECKS]:
             try:
                 answers[user_id] = await guild.fetch_member(user_id)
             except discord.NotFound:
                 answers[user_id] = None
+            except REQUEST_ERRORS as exc:  # No answer, so this member is left as is until the next sync.
+                result.problem = _requestProblem(exc)
+                failures += 1
+                if failures >= MAX_FAILURES:
+                    break
+                continue
+            failures = 0
         return answers
+
+    @staticmethod
+    def _noteFailure(exc, action, failures, result):
+        '''One member's failure does not hold up the others, but several in a row end the sync.'''
+        problem = _requestProblem(exc, action)
+        if failures >= MAX_FAILURES:
+            raise _Stop(problem) from exc
+        if not isinstance(exc, discord.Forbidden):
+            result.problem = problem
 
     async def _takeBack(self, server, guild, role_id, user_ids, reason, result):
         if not user_ids:
@@ -339,9 +362,9 @@ class LinkedRoles:
             raise _Stop(problem)
 
         members = await self._findMembers(guild, user_ids)
-        members.update(await self._recheck(guild, user_ids - members.keys()))
+        members.update(await self._recheck(guild, user_ids - members.keys(), result))
         remaining = set(user_ids)
-        refusals = 0
+        failures = 0
         try:
             for user_id, member in members.items():
                 if member is not None and member.get_role(role_id) is not None:
@@ -350,12 +373,11 @@ class LinkedRoles:
                         result.taken += 1
                     except discord.NotFound:
                         pass  # Left in the meantime.
-                    except discord.Forbidden as exc:
-                        refusals += 1
-                        if refusals >= MAX_REFUSALS:
-                            raise _Stop(Problem('forbidden', f'Discord does not let the bot take this role: {exc.text}')) from exc
+                    except REQUEST_ERRORS as exc:
+                        failures += 1
+                        self._noteFailure(exc, 'take', failures, result)
                         continue
-                    refusals = 0
+                    failures = 0
                 await self.database.removeLinkedRoleGrant(guild.id, server.bot_id, role_id, user_id)
                 remaining.discard(user_id)
         finally:
@@ -365,14 +387,14 @@ class LinkedRoles:
         members = await self._findMembers(guild, links)
         # The role is gone for members who left. Forget it, or one given by hand after they
         # come back would look like the bot's.
-        for user_id, member in (await self._recheck(guild, granted - members.keys())).items():
+        for user_id, member in (await self._recheck(guild, granted - members.keys(), result)).items():
             if member is None:
                 await self.database.removeLinkedRoleGrant(guild.id, server.bot_id, role.id, user_id)
             else:
                 members[user_id] = member
         result.present = len(members)
 
-        refusals = 0
+        failures = 0
         for user_id, member in members.items():
             if member.get_role(role.id) is not None:
                 continue
@@ -383,10 +405,11 @@ class LinkedRoles:
             try:
                 await member.add_roles(role, reason=GIVE_REASON)
                 result.given += 1
-                refusals = 0
-            except (discord.NotFound, discord.Forbidden) as exc:
-                await self.database.removeLinkedRoleGrant(guild.id, server.bot_id, role.id, user_id)
-                if isinstance(exc, discord.Forbidden):
-                    refusals += 1
-                    if refusals >= MAX_REFUSALS:
-                        raise _Stop(Problem('forbidden', f'Discord does not let the bot give this role: {exc.text}')) from exc
+                failures = 0
+            except REQUEST_ERRORS as exc:
+                # After any other error Discord may still have given the role, so the record stays.
+                if isinstance(exc, (discord.NotFound, discord.Forbidden)):
+                    await self.database.removeLinkedRoleGrant(guild.id, server.bot_id, role.id, user_id)
+                if not isinstance(exc, discord.NotFound):
+                    failures += 1
+                    self._noteFailure(exc, 'give', failures, result)

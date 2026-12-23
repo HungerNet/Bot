@@ -20,6 +20,18 @@ async def _deny(interaction, ephemeral=True):
     )
 
 
+async def _outsideServer(interaction, ephemeral):
+    '''Whether this is a direct message, after telling the user that the command needs a Discord server.'''
+    # Discord ignores guild_only on subcommands, so it offers them in direct messages too.
+    if interaction.guild_id is not None:
+        return False
+    await interaction.response.send_message(
+        embed=brandedEmbed(':circle_alert: Not available here', {'Reason': 'Use this command in a Discord server.'}),
+        ephemeral=ephemeral,
+    )
+    return True
+
+
 class PowerControlView(discord.ui.View):
     def __init__(self, bot, server, display_name, permission_node, ephemeral=True):
         super().__init__(timeout=30)
@@ -135,7 +147,7 @@ def _register_server_group(bot, server_config, server):
             try:
                 player_stats = await asyncio.to_thread(server.getPlayerStats)
                 players = player_stats.get('players') or []
-                names = [str(player) for player in players]
+                names = [discord.utils.escape_markdown(str(player)) for player in players]
                 count = player_stats.get('count', len(names))
             except Exception as exc:
                 await interaction.followup.send(
@@ -205,6 +217,8 @@ def _register_server_group(bot, server_config, server):
         @oxide_group.command(name='channel', description='Set the Oxide notification channel.')
         @app_commands.describe(channel='Text channel for Oxide notifications')
         async def oxideChannel(interaction: discord.Interaction, channel: discord.TextChannel, ephemeral: bool = True):
+            if await _outsideServer(interaction, ephemeral):
+                return
             await bot.database.setServerOxideChannel(interaction.guild_id, getattr(server_config, 'bot_id', server_config.name), channel.id)
             await interaction.response.send_message(
                 embed=brandedEmbed(':check: Oxide notification channel updated', {'Server': display_name, 'Channel': channel.mention}),
@@ -213,6 +227,8 @@ def _register_server_group(bot, server_config, server):
 
         @oxide_group.command(name='clear', description='Clear the Oxide notification channel.')
         async def clearOxideChannel(interaction: discord.Interaction, ephemeral: bool = True):
+            if await _outsideServer(interaction, ephemeral):
+                return
             await bot.database.clearServerOxideChannel(interaction.guild_id, getattr(server_config, 'bot_id', server_config.name))
             await interaction.response.send_message(
                 embed=brandedEmbed(':undo_blue: Oxide notification channel cleared', {'Server': display_name}),
@@ -230,6 +246,8 @@ def _register_server_group(bot, server_config, server):
         @app_commands.describe(channel='Text channel for world-state notifications')
         @app_commands.guild_only()
         async def fafChannel(interaction: discord.Interaction, channel: discord.TextChannel, ephemeral: bool = True):
+            if await _outsideServer(interaction, ephemeral):
+                return
             await bot.database.setServerFafChannel(interaction.guild_id, getattr(server_config, 'bot_id', server_config.name), channel.id)
             await interaction.response.send_message(
                 embed=brandedEmbed(':check: Feast and Famine channel updated', {'Server': display_name, 'Channel': channel.mention}),
@@ -239,6 +257,8 @@ def _register_server_group(bot, server_config, server):
         @faf_group.command(name='clear', description='Clear the Feast and Famine notification channel.')
         @app_commands.guild_only()
         async def clearFafChannel(interaction: discord.Interaction, ephemeral: bool = True):
+            if await _outsideServer(interaction, ephemeral):
+                return
             await bot.database.clearServerFafChannel(interaction.guild_id, getattr(server_config, 'bot_id', server_config.name))
             await interaction.response.send_message(
                 embed=brandedEmbed(':undo_blue: Feast and Famine channel cleared', {'Server': display_name}),

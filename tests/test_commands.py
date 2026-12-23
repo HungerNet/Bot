@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import discord
+import pytest
 from discord.ext import commands
 
 from hungernetbot.commands import registerCommands, registerPostCommand
@@ -10,6 +11,7 @@ from hungernetbot.commands.github import registerGithubCommands
 from hungernetbot.commands.permissions import registerPermissionCommands
 from hungernetbot.commands.restart import RestartConfirmationView, registerRestartCommand
 from hungernetbot.commands.server import registerServerCommands
+from hungernetbot.feastandfamine import parseFeastAndFamineConfig
 
 
 def testRegistersPublicAndDynamicServerCommandGroups():
@@ -229,15 +231,14 @@ def testGithubLinkSavesTheThreadItIsUsedIn():
     bot.database.linkRepo.assert_awaited_once_with(10, 'owner', 'demo', 555)
 
 
-def testPlayersFitsEveryonesNamesWithinDiscordsLimit():
+def _playersFields(names):
     bot = commands.Bot(command_prefix='!', intents=discord.Intents.none())
     smp = SimpleNamespace(
         name='smp', bot_id='smp', display_name='SMP', description='SMP',
         calagoapi_enabled=False, minecraft_server=True,
     )
-    names = [f'Player_Number_{n:02}' for n in range(80)]
     bot.settings = SimpleNamespace(servers=[smp])
-    bot.servers = {'smp': SimpleNamespace(getPlayerStats=lambda: {'count': 80, 'players': names})}
+    bot.servers = {'smp': SimpleNamespace(getPlayerStats=lambda: {'count': len(names), 'players': names})}
     registerServerCommands(bot)
     players = bot.tree.get_command('smp').get_command('players')
     interaction = SimpleNamespace(
@@ -247,6 +248,102 @@ def testPlayersFitsEveryonesNamesWithinDiscordsLimit():
 
     asyncio.run(players.callback(interaction))
 
-    fields = interaction.followup.send.call_args.kwargs['embed'].fields
-    assert fields[0].value == '80'
-    assert len(fields[1].value) <= 1024
+    return [field.value for field in interaction.followup.send.call_args.kwargs['embed'].fields]
+
+
+def testPlayersFitsEveryonesNamesWithinDiscordsLimit():
+    count, players = _playersFields([f'Player_Number_{n:02}' for n in range(80)])
+
+    assert count == '80'
+    assert len(players) <= 1024
+
+
+def testPlayersShowsUnderscoresInsteadOfFormattingNames():
+    assert _playersFields(['_Sam_', 'SWIllZ__', 'Alex']) == ['3', '\\_Sam\\_\nSWIllZ\\_\\_\nAlex']
+
+
+def _helpBot(servers):
+    bot = commands.Bot(command_prefix='!', intents=discord.Intents.none())
+    bot.settings = SimpleNamespace(servers=servers)
+    bot.servers = {server.name: object() for server in servers}
+    bot.bot_server = None
+    registerCommands(bot)
+    interaction = SimpleNamespace(response=SimpleNamespace(send_message=AsyncMock()))
+    asyncio.run(bot.tree.get_command('help').callback(interaction))
+    return bot, interaction.response.send_message.call_args.kwargs['embed'].fields[0].value
+
+
+def _helpServer(name, **changes):
+    return SimpleNamespace(**{
+        'name': name, 'bot_id': name, 'display_name': name, 'description': name, 'oxide_id': None,
+        'calagoapi_enabled': True, 'minecraft_server': True, 'hungernet': object(), **changes,
+    })
+
+
+def testHelpListsOnlyCommandsThatExist():
+    bot, text = _helpBot([
+        _helpServer('smp'), _helpServer('proxy', minecraft_server=False, hungernet=None),
+        _helpServer('creative', calagoapi_enabled=False, hungernet=None),
+    ])
+
+    assert text.splitlines() == [
+        '`/smp` status, players, top, power, admin run, admin statistics',
+        '`/proxy` status, power, admin run',
+        '`/creative` status, players, admin run, admin statistics',
+    ]
+    for line in text.splitlines():
+        server, names = line.removeprefix('`/').split('` ')
+        listed = set(names.split(', '))
+        existing = {
+            command.qualified_name.removeprefix(f'{server} ')
+            for command in bot.tree.get_command(server).walk_commands()
+            if not isinstance(command, discord.app_commands.Group)
+        }
+        assert listed == existing
+
+
+def testHelpFitsWithinDiscordsLimitWithManyServers():
+    _, text = _helpBot([_helpServer(f'server-with-a-long-name-{n:02}') for n in range(40)])
+    lines = text.splitlines()
+    assert len(text) <= 1024
+    assert lines[-1] == f'And {40 - (len(lines) - 1)} more'
+
+
+@pytest.mark.parametrize('group', ['oxide', 'faf'])
+@pytest.mark.parametrize('name, arguments', [('channel', {'channel': SimpleNamespace(id=5, mention='<#5>')}), ('clear', {})])
+@pytest.mark.parametrize('guild_id', [None, 10])
+def testNotificationChannelsNeedADiscordServer(group, name, arguments, guild_id):
+    bot = commands.Bot(command_prefix='!', intents=discord.Intents.none())
+    smp = SimpleNamespace(
+        name='smp', bot_id='smp', display_name='SMP', description='SMP', oxide_id='smp', faf_id='smp',
+        calagoapi_enabled=False, minecraft_server=False,
+    )
+    bot.settings = SimpleNamespace(servers=[smp], feast_and_famine=parseFeastAndFamineConfig({'enabled': True}))
+    bot.servers = {'smp': object()}
+    bot.database = AsyncMock()
+    registerServerCommands(bot)
+    interaction = SimpleNamespace(guild_id=guild_id, response=SimpleNamespace(send_message=AsyncMock()))
+
+    asyncio.run(bot.tree.get_command('smp').get_command(group).get_command(name).callback(interaction, **arguments))
+
+    interaction.response.send_message.assert_awaited_once()
+    title = interaction.response.send_message.call_args.kwargs['embed'].title
+    assert title.endswith('Not available here') is (guild_id is None)
+    assert len(bot.database.method_calls) == (0 if guild_id is None else 1)
+
+
+def testSettingsSayWhenThereIsNoAlertOwner():
+    bot = commands.Bot(command_prefix='!', intents=discord.Intents.none())
+    bot.settings = SimpleNamespace(servers=[])
+    bot.servers = {}
+    bot.bot_server = None
+    bot.database = SimpleNamespace(getGuildSettings=AsyncMock(
+        return_value=SimpleNamespace(notification_channel_id=None, owner_user_id=None),
+    ))
+    registerCommands(bot)
+    interaction = SimpleNamespace(guild_id=10, response=SimpleNamespace(send_message=AsyncMock()))
+
+    asyncio.run(bot.tree.get_command('settings').get_command('show').callback(interaction))
+
+    fields = interaction.response.send_message.call_args.kwargs['embed'].fields
+    assert fields[1].value == 'Not configured; critical alerts will mention nobody.'

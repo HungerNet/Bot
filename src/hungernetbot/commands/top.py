@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime, time, timedelta, timezone
 
 import discord
@@ -18,6 +19,9 @@ BOARDS = {
 }
 PERIODS = {'week': 'This week', 'month': 'This month', 'all': 'All time'}
 UNITS = ('count', 'duration', 'distance')
+
+# Names Discord would format in the text of a link, such as "_Sam_".
+FORMATTED_IN_LINK = re.compile(r'_.+_\b|__.+__|[^\w.]', re.ASCII)
 
 
 async def fetchLeaderboard(session, settings, board, period):
@@ -90,9 +94,15 @@ def _periodText(leaderboard):
     return text
 
 
+def _nameText(name, url):
+    if not url or set(name) & set('`[]'):
+        return discord.utils.escape_markdown(name)
+    # In the text of a link Discord shows the backslashes of escaped Markdown, but it leaves code alone.
+    return f'[`{name}`]({url})' if FORMATTED_IN_LINK.search(name) else f'[{name}]({url})'
+
+
 def _entryText(rank, name, value, url, unit):
-    name = discord.utils.escape_markdown(name)
-    return f'**{rank}.** {f"[{name}]({url})" if url else name} · {formatValue(value, unit)}'
+    return f'**{rank}.** {_nameText(name, url)} · {formatValue(value, unit)}'
 
 
 def leaderboardEmbed(display_name, board, period, leaderboard):

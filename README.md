@@ -170,7 +170,7 @@ To get the role, a player types `/link` in game, opens the link while signed in 
 - `/settings show`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. Use `/bot-id oxide channel` or `/bot-id oxide clear` to configure Oxide notifications for a specific server, and `/bot-id faf channel` or `/bot-id faf clear` for Feast and Famine notifications (only when that integration is enabled and the server has a `faf-id`). `/bot-id linked-role set` and `/bot-id linked-role clear` manage the [linked player role](#linked-player-role) (only when the server has a HungerNet token). Access is controlled by `data/permissions.yaml`.
 - Settings are independent per Discord server. Without a notification channel, the bot skips its ready notification. Oxide channels are configured separately for each server, and the alert owner is only mentioned in critical alerts.
 - Each configured YAML server name becomes a top-level command group, such as `/smp status`, `/smp players`, and `/smp power`. Servers with a HungerNet token also have [`/smp top`](#leaderboards).
-- CalagoAPI-backed servers expose `/bot-id power`; HungerBridge-only servers omit panel power controls. Both server types expose bridge-backed `/bot-id players`, `/bot-id statistics`, and `/bot-id admin run` when configured as Minecraft servers. On other CalagoAPI-backed servers, `/bot-id admin run` sends the command through the panel, which returns no output.
+- CalagoAPI-backed servers expose `/bot-id power`; HungerBridge-only servers omit panel power controls. Both server types expose bridge-backed `/bot-id players`, `/bot-id admin statistics`, and `/bot-id admin run` when configured as Minecraft servers. On other CalagoAPI-backed servers, `/bot-id admin run` sends the command through the panel, which returns no output.
 - `/smp admin run` and `/smp admin statistics` are controlled by their `smp.admin` permission node.
 - `/github link`, `/github unlink`, `/github list`, and `/github route` manage repository destinations and use their respective `github.*` wildcard or exact nodes. Routing a category of a repository that is not linked delivers only that category; use `/github link` to receive the rest.
 - `/post <name>` publishes a configured `.md` or `.yaml` file to the channel where it is invoked and uses the `post` node.
@@ -206,7 +206,7 @@ buttons:
     url: 'https://example.com/updates'
 ```
 
-Attachments are relative to the posts directory. Embed colors accept an integer or hex string. Polls accept a question, 2–10 answers, a duration from 1–32 hours, and an optional `multiple` boolean. `tts`, `silent`, and `suppress_embeds` control supported Discord message flags. `allowed_mentions` supports independent `everyone` (including `@here`), `users`, `roles`, and `replied_user` booleans. Any omitted value retains Discord's default behavior; omit the whole mapping to leave mention handling unchanged.
+Attachments are relative to the posts directory. Embed colors accept an integer or hex string. Polls accept a question, 2–10 answers, a duration from 1–768 hours (32 days), and an optional `multiple` boolean. `tts`, `silent`, and `suppress_embeds` control supported Discord message flags. `allowed_mentions` supports independent `everyone` (including `@here`), `users`, `roles`, and `replied_user` booleans. Any omitted value retains Discord's default behavior; omit the whole mapping to leave mention handling unchanged.
 
 ## Development
 

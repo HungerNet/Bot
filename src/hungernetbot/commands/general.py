@@ -2,7 +2,30 @@ import discord
 from discord import app_commands
 from mapres import res
 
-from ..embeds import brandedEmbed
+from ..embeds import FIELD_VALUE_LIMIT, brandedEmbed
+
+
+def _serversText(servers):
+    '''A line with the commands of each server, for as many servers as Discord has room for.'''
+    lines = []
+    for index, server in enumerate(servers):
+        names = ['status']
+        if server.minecraft_server:
+            names.append('players')
+        if getattr(server, 'hungernet', None) is not None:
+            names.append('top')
+        if server.calagoapi_enabled:
+            names.append('power')
+        names.append('admin run')
+        if server.minecraft_server:
+            names.append('admin statistics')
+        line = f'`/{server.name}` {", ".join(names)}'
+        rest = f'And {len(servers) - index} more'
+        if len('\n'.join([*lines, line, rest])) > FIELD_VALUE_LIMIT:
+            lines.append(rest)
+            break
+        lines.append(line)
+    return '\n'.join(lines) or 'No servers configured.'
 
 
 def registerGeneralCommands(bot):
@@ -24,20 +47,9 @@ def registerGeneralCommands(bot):
         github_icon = res(':git_branch:')
         settings_icon = res(':settings_red:')
         posts_icon = res(':hungernet:')
-        server_commands = []
-        for server in getattr(getattr(bot, 'settings', None), 'servers', []):
-            server_commands.append(f'`/{server.name} status`')
-            if server.minecraft_server:
-                server_commands.extend([
-                    f'`/{server.name} players`',
-                    f'`/{server.name} statistics`',
-                    f'`/{server.name} admin run`',
-                ])
-            if server.calagoapi_enabled:
-                server_commands.append(f'`/{server.name} power`')
         embed.add_field(
             name=f'{server_icon} Servers',
-            value=', '.join(server_commands) or 'No servers configured.',
+            value=_serversText(getattr(getattr(bot, 'settings', None), 'servers', [])),
             inline=False,
         )
         embed.add_field(

@@ -105,7 +105,7 @@ def testShowsThisWeeksMostActivePlayers():
     assert embed.description == (
         'Dec 21 to Dec 27, starts over <t:1798416000:R>\n\n'
         f'**1.** [Alex]({SITE}/players/Alex) · 1 d 1 h\n'
-        f'**2.** [Sam\\_Plays\\_]({SITE}/players/Sam_Plays_) · 2 h 1 min\n'
+        f'**2.** [`Sam_Plays_`]({SITE}/players/Sam_Plays_) · 2 h 1 min\n'
         f'**2.** [Steve]({SITE}/players/Steve) · 2 h 1 min'
     )
 
@@ -131,6 +131,17 @@ def testWorksForAServerWithoutASite():
     _, embed = _use(_answer(url=None, entries=[_entry(1, '*Alex*', 60, url=False)], total=30))
     assert embed.url is None
     assert embed.description.endswith('\n\n**1.** \\*Alex\\* · 1 min')
+
+
+@pytest.mark.parametrize('name, text', [
+    ('SWIllZ__', 'SWIllZ__'), ('YaBoi_Benji', 'YaBoi_Benji'), ('_Sam', '_Sam'), ('xX_Sam_Xx', 'xX_Sam_Xx'), ('.Sam_1', '.Sam_1'),
+    # Discord would make these italic or underlined.
+    ('_Sam_', '`_Sam_`'), ('a_b_', '`a_b_`'), ('x____', '`x____`'), ('__Sam__Plays', '`__Sam__Plays`'), ('*Sam*', '`*Sam*`'),
+])
+def testLinkedNamesAreShownAsTheyAre(name, text):
+    '''Discord shows backslashes in the text of a link, so escaping does not work there.'''
+    _, embed = _use(_answer(entries=[_entry(1, name, 60)], total=1))
+    assert embed.description.endswith(f'\n\n**1.** [{text}]({SITE}/players/{name}) · 1 min')
 
 
 @pytest.mark.parametrize('url', ['javascript:alert(1)', 'https://example.com/a) b', 'https://example.com/' + 'a' * 300, 5])

@@ -4,6 +4,7 @@ import hmac
 from types import SimpleNamespace
 
 import discord
+import pytest
 
 from hungernetbot.github.dispatcher import GitHubDispatcher
 from hungernetbot.github.events import buildEventEmbed, getReleaseChannel
@@ -82,7 +83,7 @@ def testFailedWorkflowMentionsOnlyTheOwner():
     assert '<@42>' in embed.description
 
 
-def testFailedWorkflowShowsOwnerLabelWhenUnset():
+def testFailedWorkflowMentionsNobodyWithoutAnOwner():
     category, embed = buildEventEmbed(
         'workflow_run',
         {
@@ -94,7 +95,7 @@ def testFailedWorkflowShowsOwnerLabelWhenUnset():
     )
 
     assert category == 'ci'
-    assert embed.description == 'OWNER'
+    assert embed.description is None
 
 
 def testPushShowsFullBranchNameAndSkipsOnlyPrereleaseBranches():
@@ -229,3 +230,23 @@ def testReleaseChannelSelectionIsAppliedPerGuild():
         assert delivered_guilds == [10]
 
     asyncio.run(verify())
+
+
+@pytest.mark.parametrize('tag, prerelease, channel', [
+    ('v1.2.0', False, 'stable'), ('on-device-1.0', False, 'stable'), ('v1-alphabet', False, 'stable'),
+    ('1.0-alpha.34', False, 'alpha'), ('v2.0-beta', True, 'beta'), ('1.0-dev7', False, 'dev'),
+    ('v2.0-rc1', True, 'beta'), ('on-device-1.0', True, 'beta'), (None, False, 'stable'),
+])
+def testReleaseChannelComesFromWholeWordsOrGithubsPrereleaseFlag(tag, prerelease, channel):
+    assert getReleaseChannel({'release': {'tag_name': tag, 'prerelease': prerelease}}) == channel
+
+
+@pytest.mark.parametrize('message, shown', [('', True), (None, True), ('Fix', True), ('chore: bump version to 1.0', False)])
+def testPushesByGithubActionsAreShownUnlessTheyBumpTheVersion(message, shown):
+    _, embed = buildEventEmbed('push', {
+        'ref': 'refs/heads/main',
+        'repository': {'name': 'demo'},
+        'sender': {'login': 'github-actions[bot]'},
+        'commits': [{'id': 'abcdef1234567890', 'message': message}],
+    }, None)
+    assert (embed is not None) is shown

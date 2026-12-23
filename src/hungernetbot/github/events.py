@@ -5,7 +5,7 @@ import discord
 from mapres import res
 
 
-PRERELEASE_BRANCH = re.compile(r'-(dev|alpha|beta)(?![a-z])')
+PRERELEASE_WORD = re.compile(r'-(dev|alpha|beta)(?![a-z])')
 FAILED_CONCLUSIONS = {'failure', 'timed_out', 'startup_failure'}
 
 
@@ -24,10 +24,9 @@ def buildEventEmbed(event, payload, owner_id):
     embed, notify_owner = builder(payload)
     if embed is None:
         return category, None
-    if notify_owner:
-        owner_label = f'<@{owner_id}>' if owner_id else 'OWNER'
+    if notify_owner and owner_id:
         description = embed.description or ''
-        embed.description = f'{description}\n\n{owner_label}' if description else owner_label
+        embed.description = f'{description}\n\n<@{owner_id}>' if description else f'<@{owner_id}>'
     return category, embed
 
 
@@ -126,7 +125,7 @@ def _build_push(payload):
         return None, False
 
     branch = ref.removeprefix('refs/heads/') or '?'
-    if PRERELEASE_BRANCH.search(branch.rsplit('/', 1)[-1].lower()):
+    if PRERELEASE_WORD.search(branch.rsplit('/', 1)[-1].lower()):
         return None, False
 
     commits = payload.get('commits') or []
@@ -142,9 +141,7 @@ def _build_push(payload):
         sender_login == 'github-actions[bot]'
         and commits
         and all(
-            (commit.get('message') or '').splitlines()[0].lower().startswith(
-                'chore: bump version to '
-            )
+            (commit.get('message') or '').lower().startswith('chore: bump version to ')
             for commit in commits
         )
     ):
@@ -203,11 +200,12 @@ def _build_release(payload):
 
 
 def getReleaseChannel(payload):
-    tag = ((payload.get('release') or {}).get('tag_name') or '').lower()
-    for channel in ('dev', 'alpha', 'beta'):
-        if f'-{channel}' in tag:
-            return channel
-    return 'stable'
+    release = payload.get('release') or {}
+    word = PRERELEASE_WORD.search((release.get('tag_name') or '').lower())
+    if word:
+        return word.group(1)
+    # A prerelease whose tag does not say which kind, such as "v2.0-rc1".
+    return 'beta' if release.get('prerelease') else 'stable'
 
 
 def _build_workflow(payload):
