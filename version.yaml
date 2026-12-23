@@ -1,5 +1,5 @@
 run: true
-version: '1.0-alpha.35'
+version: '1.0-alpha.36'
 description: |
   - The webhook port no longer shows the bot's API documentation (`/docs`, `/openapi.json`)
   - The webhook port closes connections that do not send their request within 15 seconds
