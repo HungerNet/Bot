@@ -824,7 +824,7 @@ wheels = [
 
 [[package]]
 name = "hungercore"
-version = "1.0.dev7"
+version = "1.0.dev9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cloudflare" },
@@ -832,14 +832,13 @@ dependencies = [
     { name = "fastapi", version = "0.165.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "jinja2" },
     { name = "mapres" },
-    { name = "pyyaml" },
     { name = "requests" },
     { name = "uvicorn", version = "0.54.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "uvicorn", version = "0.55.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ca/90/9ef09c53b717d9e13197081933fdec43ea522a02fe5eccfa1c29011407db/hungercore-1.0.dev7.tar.gz", hash = "sha256:8999121d4e93098ca42a892ce97836142c3d1670a62aa46669e08882ccfab391", size = 23179, upload-time = "2026-12-08T13:21:58.108Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/66/7c/c5a722ee705f1a7d0b2d2025dafbc0f528930d0cad0b75a75bfd7d0551c3/hungercore-1.0.dev9.tar.gz", hash = "sha256:7a3cf5b9c45dde0a9e08cdabca5736eabac31033d9b7d1d376bdc009d3e74af6", size = 35819, upload-time = "2026-12-23T08:33:14.11Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/75/71/0b418043f858a14cbd06d5f7e5e7636b5a10a59cf3db9297216aeb198856/hungercore-1.0.dev7-py3-none-any.whl", hash = "sha256:dec81f9138859eacf167a179d8bc8fc91c90c5d2c6da3f4259b94d1152b5d2b6", size = 25051, upload-time = "2026-12-08T13:21:56.99Z" },
+    { url = "https://files.pythonhosted.org/packages/e8/fc/b5a19e30c985f65e9170640355757fb36cc780a11d7915c0111df99f9dca/hungercore-1.0.dev9-py3-none-any.whl", hash = "sha256:6ea5f5b4d1b0420a5c0794aafbe2b170a775bd5850d1344e60291cf067ab82c9", size = 30476, upload-time = "2026-12-23T08:33:13.053Z" },
 ]
 
 [[package]]
@@ -874,7 +873,7 @@ requires-dist = [
     { name = "discord-py", specifier = ">=2.4,<3" },
     { name = "fastapi" },
     { name = "hungerbridge" },
-    { name = "hungercore", specifier = ">=1.0.dev7" },
+    { name = "hungercore", specifier = ">=1.0.dev9" },
     { name = "mapres", specifier = ">=3.0b11" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pyyaml" },

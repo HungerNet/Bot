@@ -207,3 +207,11 @@ def testOxideStartupNotificationUsesPerServerChannel():
     assert oxide_channel.messages[0]['embed'].title == (
         f'{EmojiMap.check} Oxide successfully started and connected to the server!'
     )
+
+
+def testTheApiDocsAreNotPublic():
+    client = TestClient(create_shared_app('test-secret', Dispatcher()))
+
+    for path in ('/docs', '/redoc', '/openapi.json'):
+        assert client.get(path).status_code == 404, path
+    assert client.get('/health').status_code == 200
