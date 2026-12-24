@@ -16,6 +16,7 @@ BOARDS = {
     'deaths': 'Deaths',
     'distance': 'Distance travelled',
     'blocks-mined': 'Blocks mined',
+    'villager-trades': 'Villager trades',
 }
 PERIODS = {'week': 'This week', 'month': 'This month', 'all': 'All time'}
 UNITS = ('count', 'duration', 'distance')

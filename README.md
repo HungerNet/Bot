@@ -139,7 +139,7 @@ A Minecraft server that reports to HungerNet can have its leaderboards in Discor
 
 ### Leaderboards
 
-`/<bot-id> top` shows the ten best players: by time played this week, unless another `board` (kills, deaths, distance, blocks mined) or `period` (this month, all time) is chosen. The names link to the players' pages. Players who hid themselves on HungerNet are left out. Weeks start on Monday and months on the 1st, at midnight UTC, like on the site.
+`/<bot-id> top` shows the ten best players: by time played this week, unless another `board` (kills, deaths, distance, blocks mined, villager trades) or `period` (this month, all time) is chosen. The names link to the players' pages. Players who hid themselves on HungerNet are left out. Weeks start on Monday and months on the 1st, at midnight UTC, like on the site.
 
 As with every command, only server owners and administrators can use it until `data/permissions.yaml` allows it. To let everyone, give the node to Discord's @everyone role, whose ID is the ID of the Discord server itself:
 

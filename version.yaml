@@ -1,6 +1,4 @@
 run: true
 version: '1.0-alpha.36'
 description: |
-  - The webhook port no longer shows the bot's API documentation (`/docs`, `/openapi.json`)
-  - The webhook port closes connections that do not send their request within 15 seconds
-  - HungerCore 1.0-dev.9 or newer is required
+  - `/<server> top` has a leaderboard for villager trades
