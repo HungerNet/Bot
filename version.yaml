@@ -1,4 +1,4 @@
 run: true
-version: '1.0-alpha.36'
+version: '1.0-alpha.37'
 description: |
   - `/<server> top` has a leaderboard for villager trades
