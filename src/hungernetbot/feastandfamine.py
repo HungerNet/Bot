@@ -1,4 +1,7 @@
 import logging
+import math
+import time
+from collections import OrderedDict
 from dataclasses import dataclass, field
 
 import discord
@@ -10,7 +13,12 @@ logger = logging.getLogger(__name__)
 
 STATE_IDS = ('plenty', 'balance', 'famine_1', 'famine_2', 'famine_3', 'blight')
 STATE_CHANGED = 'faf_state_changed'
+TIER_CHANGED = 'faf_tier_changed'
+TRANSITION_WARNING = 'faf_transition_warning'
 WEBHOOK_TEST = 'faf_webhook_test'
+
+# Which events are posted. Tiers only tell how old a state is, and a warning is followed by the change itself.
+DEFAULT_NOTIFY = {'state-changes': True, 'tier-changes': False, 'warnings': False}
 
 DEFAULT_STATE_EMBEDS = {
     'plenty': {
@@ -59,6 +67,7 @@ class FeastAndFamineSettings:
     show_effects: bool = True
     mention_owner_on: frozenset = frozenset()
     states: dict = field(default_factory=dict)
+    notify: dict = field(default_factory=lambda: dict(DEFAULT_NOTIFY))
 
     def embedFor(self, state_id):
         return self.states.get(state_id) or StateEmbed(
@@ -102,6 +111,15 @@ def parseFeastAndFamineConfig(value):
     if not isinstance(mention_owner_on, list) or any(state not in STATE_IDS for state in mention_owner_on):
         raise ValueError(f'config.yaml feast-and-famine.mention-owner-on must be a list of states from {STATE_IDS}')
 
+    notify = value.get('notify', {}) or {}
+    if not isinstance(notify, dict):
+        raise ValueError('config.yaml feast-and-famine.notify must be a mapping')
+    for key, wanted in notify.items():
+        if key not in DEFAULT_NOTIFY:
+            raise ValueError(f'config.yaml feast-and-famine.notify.{key} is not supported ({", ".join(DEFAULT_NOTIFY)})')
+        if not isinstance(wanted, bool):
+            raise ValueError(f'config.yaml feast-and-famine.notify.{key} must be true or false')
+
     overrides = value.get('states', {}) or {}
     if not isinstance(overrides, dict):
         raise ValueError('config.yaml feast-and-famine.states must be a mapping')
@@ -131,6 +149,7 @@ def parseFeastAndFamineConfig(value):
         show_effects=show_effects,
         mention_owner_on=frozenset(mention_owner_on),
         states=states,
+        notify={**DEFAULT_NOTIFY, **notify},
     )
 
 
@@ -151,66 +170,109 @@ def _stateLabel(state):
     return str(name)
 
 
+def _isNumber(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
 def _number(value):
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
     return str(value)
 
 
+def _duration(seconds):
+    '''"2h 14m", "6m", "45s"; None for anything that is not a duration.'''
+    if not _isNumber(seconds) or seconds < 0:
+        return None
+    minutes = int(seconds) // 60
+    days, hours, minutes = minutes // 1440, minutes % 1440 // 60, minutes % 60
+    if days:
+        return f'{days}d {hours}h' if hours else f'{days}d'
+    if hours:
+        return f'{hours}h {minutes}m' if minutes else f'{hours}h'
+    return f'{minutes}m' if minutes else f'{int(seconds)}s'
+
+
+def _mapping(value):
+    return value if isinstance(value, dict) else {}
+
+
+def worldOf(data):
+    '''The payload's `world` block. Schema 1 (mod 1.0-dev.2 and older) kept `state` at the top level.'''
+    world = data.get('world')
+    if isinstance(world, dict):
+        return world
+    return {'state': data.get('state')}
+
+
+def _stateName(state):
+    return str(state.get('name') or state.get('id') or 'Unknown')
+
+
+def _tierName(tier):
+    return str(tier.get('name') or tier.get('id') or 'Unknown')
+
+
+def _cause(data):
+    actor = data.get('actor')
+    by = f' by {truncate(actor, 100)}' if actor else ''
+    cause = data.get('cause')
+    if cause in ('admin-set', 'command'):
+        return f'Set{by or " by command"}'
+    if cause == 'admin-next':
+        return f'Decided{by or " by an operator"}'
+    if cause == 'admin-roll':
+        return f'Forced{by or " by an operator"}; the world chose where to'
+    if cause == 'age':
+        return 'Time passing'
+    return 'The world itself' + (f' (evaluation forced{by})' if actor else '')
+
+
+def _effectLines(effects):
+    lines = []
+    for key, label in (
+        ('exhaustion_multiplier', 'Exhaustion'),
+        ('nutrition_multiplier', 'Nutrition'),
+        ('saturation_multiplier', 'Saturation'),
+        ('regeneration_multiplier', 'Regeneration'),
+    ):
+        value = effects.get(key)
+        if _isNumber(value) and value != 1:
+            lines.append(f'{label} x{_number(value)}')
+    drain = effects.get('hunger_drain_per_minute')
+    if _isNumber(drain) and drain > 0:
+        lines.append(f'Hunger drain {_number(drain)}/min')
+    potions = effects.get('potion_effects')
+    for potion in potions if isinstance(potions, list) else []:
+        if isinstance(potion, dict) and isinstance(potion.get('effect'), str):
+            amplifier = potion.get('amplifier', 0)
+            level = amplifier + 1 if isinstance(amplifier, int) else 1
+            lines.append(f'{potion["effect"].split(":")[-1].replace("_", " ").title()} {level}')
+    return lines
+
+
 def stateChangedEmbed(settings, data, server_name):
     '''Builds the Discord embed for a faf_state_changed payload.'''
-    state = data.get('state') if isinstance(data.get('state'), dict) else {}
-    previous = data.get('previous_state') if isinstance(data.get('previous_state'), dict) else {}
-    state_id = state.get('id')
-    style = settings.embedFor(state_id)
+    state = _mapping(worldOf(data).get('state'))
+    previous = _mapping(data.get('previous_state'))
+    style = settings.embedFor(state.get('id'))
     values = {
         'server': server_name,
-        'state': state.get('name') or state_id or 'Unknown',
-        'previous_state': previous.get('name') or previous.get('id') or 'Unknown',
+        'state': _stateName(state),
+        'previous_state': _stateName(previous),
         'stage': state.get('famine_stage', 0),
     }
 
-    actor = data.get('actor')
-    if data.get('cause') == 'command':
-        cause = f'Set by {truncate(actor, 100)}' if actor else 'Set by command'
-    else:
-        cause = 'Scheduled roll'
-        if actor:
-            cause += f' (forced by {truncate(actor, 100)})'
-
+    lasted = _duration(data.get('previous_state_lasted_seconds'))
     fields = {
         'Server': (server_name, True),
         'State': (_stateLabel(state), True),
-        'Previous': (_stateLabel(previous), True),
-        'Cause': (cause, True),
+        'Previous': (_stateLabel(previous) + (f', lasted {lasted}' if lasted else ''), True),
+        'Cause': (_cause(data), True),
     }
-    roll = data.get('roll') if isinstance(data.get('roll'), dict) else {}
-    next_roll = roll.get('next_roll_in_seconds')
-    if isinstance(next_roll, (int, float)) and not isinstance(next_roll, bool):
-        fields['Next roll'] = (f'in {max(1, round(next_roll / 60))} min', True)
-
-    effects = data.get('effects') if isinstance(data.get('effects'), dict) else None
-    if settings.show_effects and effects:
-        lines = []
-        for key, label in (
-            ('exhaustion_multiplier', 'Exhaustion'),
-            ('nutrition_multiplier', 'Nutrition'),
-            ('saturation_multiplier', 'Saturation'),
-            ('regeneration_multiplier', 'Regeneration'),
-        ):
-            value = effects.get(key)
-            if isinstance(value, (int, float)) and not isinstance(value, bool) and value != 1:
-                lines.append(f'{label} x{_number(value)}')
-        drain = effects.get('hunger_drain_per_minute')
-        if isinstance(drain, (int, float)) and not isinstance(drain, bool) and drain > 0:
-            lines.append(f'Hunger drain {_number(drain)}/min')
-        potions = effects.get('potion_effects')
-        if isinstance(potions, list):
-            for potion in potions:
-                if isinstance(potion, dict) and isinstance(potion.get('effect'), str):
-                    amplifier = potion.get('amplifier', 0)
-                    level = amplifier + 1 if isinstance(amplifier, int) else 1
-                    lines.append(f'{potion["effect"].split(":")[-1].replace("_", " ").title()} {level}')
+    effects = data.get('effects')
+    if settings.show_effects and isinstance(effects, dict) and effects:
+        lines = _effectLines(effects)
         fields['Effects'] = '\n'.join(lines) if lines else 'No changes from normal hunger.'
 
     return brandedEmbed(
@@ -221,15 +283,92 @@ def stateChangedEmbed(settings, data, server_name):
     )
 
 
-def webhookTestEmbed(data, server_name):
+def _message(data):
+    '''What players read in game, if the payload says.'''
+    message = data.get('message')
+    return truncate(message, 2000) if isinstance(message, str) and message.strip() else None
+
+
+def tierChangedEmbed(settings, data, server_name):
+    '''Balance or Plenty grew older (faf_tier_changed).'''
+    world = worldOf(data)
+    state = _mapping(world.get('state'))
+    fields = {'Previous': (_tierName(_mapping(data.get('previous_tier'))), True), 'Cause': (_cause(data), True)}
+    age = _duration(world.get('state_age_seconds'))
+    if age:
+        fields['Lasted so far'] = (age, True)
     return brandedEmbed(
-        ':check: Feast and Famine webhook received',
-        {
-            'Server': server_name,
-            'Current state': _stateLabel(data.get('state')),
-            'Sent by': truncate(data.get('actor') or 'Unknown', 100),
-        },
+        f':clock_blue: {_stateName(state)} on {server_name}: {_tierName(_mapping(world.get("tier")))}',
+        fields,
+        description=_message(data),
+        color=settings.embedFor(state.get('id')).color,
     )
+
+
+def transitionWarningEmbed(settings, data, server_name):
+    '''A change is coming (faf_transition_warning). The mod does not say where to, so neither does this.'''
+    state = _mapping(worldOf(data).get('state'))
+    return brandedEmbed(
+        f':triangle_alert_yellow: A change is coming on {server_name}',
+        {'Current state': (_stateLabel(state), True)},
+        description=_message(data),
+        color=settings.embedFor(state.get('id')).color,
+    )
+
+
+def webhookTestEmbed(data, server_name):
+    world = worldOf(data)
+    fields = {'Server': server_name, 'Current state': _stateLabel(world.get('state'))}
+    if isinstance(world.get('tier'), dict):
+        fields['Tier'] = _tierName(world['tier'])
+    fields['Sent by'] = truncate(data.get('actor') or 'Unknown', 100)
+    return brandedEmbed(':check: Feast and Famine webhook received', fields)
+
+
+def worldStatusEmbed(settings, record, server_name):
+    '''/<bot-id> faf status: the world as the server last reported it (a Database.getFafWorld record).'''
+    if record is None:
+        return brandedEmbed(
+            f':circle_question_yellow: {server_name}',
+            {'Status': 'This server has not reported its world yet. `/faf debug webhook` in game sends a test.'},
+        )
+    world = record['world']
+    state = _mapping(world.get('state'))
+    fields = {'State': (_stateLabel(state), True)}
+    if isinstance(world.get('tier'), dict):
+        fields['Tier'] = (_tierName(world['tier']), True)
+    age = _duration(world.get('state_age_seconds'))
+    if age:
+        fields['Had lasted'] = (age, True)
+    if world.get('pending') is True:
+        fields['Pending'] = ('A change was coming', True)
+    fields['Reported'] = (f'<t:{int(record["updated_at"])}:R>', True)
+    return brandedEmbed(
+        f'{_stateName(state)} on {server_name}',
+        fields,
+        color=settings.embedFor(state.get('id')).color,
+    )
+
+
+class _RecentEvents:
+    '''Remembers event ids, because the mod sends an event again when a response is lost.'''
+
+    def __init__(self, limit=256):
+        self._limit = limit
+        self._ids = OrderedDict()
+
+    def isRepeat(self, event_id):
+        if not isinstance(event_id, str) or not event_id:
+            return False
+        if event_id in self._ids:
+            return True
+        self._ids[event_id] = None
+        if len(self._ids) > self._limit:
+            self._ids.popitem(last=False)
+        return False
+
+    def forget(self, event_id):
+        self._ids.pop(event_id, None)
 
 
 def registerFeastAndFamineHandlers(server, bot):
@@ -238,6 +377,7 @@ def registerFeastAndFamineHandlers(server, bot):
     Only called when `feast-and-famine.enabled` is true; otherwise these events are ignored.
     '''
     settings = bot.settings.feast_and_famine
+    recent = _RecentEvents()
 
     def resolveServer(data):
         faf_id = data.get('faf_id')
@@ -248,10 +388,26 @@ def registerFeastAndFamineHandlers(server, bot):
                 return configured
         return None
 
-    async def send(data, build_embed, alert_owner=False):
+    async def handle(data, build_embed, notify=True, alert_owner=False):
+        '''Stores the reported world and, with `notify`, posts the embed to every configured channel.'''
         configured_server = resolveServer(data)
         if configured_server is None:
             logger.info('Ignoring Feast and Famine event for unknown faf-id %r.', data.get('faf_id'))
+            return 0
+        if recent.isRepeat(data.get('event_id')):
+            logger.info('Ignoring repeated Feast and Famine event %s.', data['event_id'])
+            return 0
+        try:
+            return await post(configured_server, data, build_embed, notify, alert_owner)
+        except Exception:
+            recent.forget(data.get('event_id'))  # the mod tries again
+            raise
+
+    async def post(configured_server, data, build_embed, notify, alert_owner):
+        world = worldOf(data)
+        if isinstance(world.get('state'), dict):
+            await bot.database.setFafWorld(configured_server.bot_id, world, event=data.get('event'), updated_at=time.time())
+        if not notify:
             return 0
 
         server_name = configured_server.display_name or configured_server.name
@@ -296,15 +452,32 @@ def registerFeastAndFamineHandlers(server, bot):
         return sent
 
     async def stateChanged(data):
-        state = data.get('state') if isinstance(data.get('state'), dict) else {}
-        await send(
+        state = _mapping(worldOf(data).get('state'))
+        await handle(
             data,
             lambda server_name: stateChangedEmbed(settings, data, server_name),
+            notify=settings.notify['state-changes'],
             alert_owner=state.get('id') in settings.mention_owner_on,
         )
 
+    async def tierChanged(data):
+        await handle(
+            data,
+            lambda server_name: tierChangedEmbed(settings, data, server_name),
+            notify=settings.notify['tier-changes'],
+        )
+
+    async def transitionWarning(data):
+        await handle(
+            data,
+            lambda server_name: transitionWarningEmbed(settings, data, server_name),
+            notify=settings.notify['warnings'],
+        )
+
     async def webhookTest(data):
-        await send(data, lambda server_name: webhookTestEmbed(data, server_name))
+        await handle(data, lambda server_name: webhookTestEmbed(data, server_name))
 
     server.addHandler(STATE_CHANGED, stateChanged)
+    server.addHandler(TIER_CHANGED, tierChanged)
+    server.addHandler(TRANSITION_WARNING, transitionWarning)
     server.addHandler(WEBHOOK_TEST, webhookTest)

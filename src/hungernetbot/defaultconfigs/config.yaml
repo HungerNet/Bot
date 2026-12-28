@@ -17,10 +17,14 @@ webhook-secrets:
 #   enabled: true
 #   show-effects: true           # list the state's gameplay effects in the embed
 #   mention-owner-on: [blight]   # states whose notification mentions the alert owner
+#   notify:                      # which events are posted
+#     state-changes: true
+#     tier-changes: false        # Balance or Plenty grew older (Settled, Restless, ...)
+#     warnings: false            # a change is coming; the change itself follows within minutes
 #   states:                      # optional per-state embed overrides ({server}, {state}, {previous_state}, {stage})
 #     famine_1:
 #       title: ':triangle_alert_yellow: {state} has begun on {server}'
 #       description: 'Crops wither. Hunger comes faster.'
 #       color: '#E6C229'
-# Then give each server a faf-id in server.yaml (the mod's webhooks.server-id).
+# Then give each server a faf-id in server.yaml (server-id in the mod's webhooks.yaml).
 feast-and-famine: false

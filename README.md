@@ -97,7 +97,7 @@ For Calagopus, allocate one `SERVER_PORT`. Both webhook routes share it: `/githu
 
 ### Feast and Famine (optional)
 
-The Feast and Famine Fabric mod sends a webhook whenever a server's world state changes (Plenty, Balance, Famine I–III, Blight). The bot can post these changes as Discord embeds. The integration is off by default (`feast-and-famine: false`). While it is off, the bot registers no Feast and Famine webhook handlers and no `faf` commands.
+Feast and Famine (Fabric, Paper, Purpur and Folia) sends a webhook whenever a server's world state changes (Plenty, Balance, Famine I–III, Blight). The bot can post these changes as Discord embeds. The integration is off by default (`feast-and-famine: false`). While it is off, the bot registers no Feast and Famine webhook handlers and no `faf` commands.
 
 To enable it, replace `false` with a mapping in `data/config.yaml`. Every key is optional:
 
@@ -106,6 +106,10 @@ feast-and-famine:
   enabled: true
   show-effects: true            # list the state's gameplay effects in the embed
   mention-owner-on: [blight]    # mention the alert owner (/settings owner) for these states
+  notify:                       # which events are posted
+    state-changes: true
+    tier-changes: false         # Balance or Plenty grew older
+    warnings: false             # a change is coming; the change follows within minutes
   states:                       # per-state embed overrides: title, description, color
     famine_1:
       title: ':triangle_alert_yellow: Famine I'
@@ -115,11 +119,20 @@ feast-and-famine:
 
 Then link each Minecraft server and pick a channel:
 
-1. In `data/server.yaml`, give the server `faf-id: <id>`. Use the mod's `webhooks.server-id`: lowercase letters, digits, `-` or `_`, unique per bot.
-2. In the mod's `config/FeastAndFamine/config.yaml`, turn webhooks on with `url: http://<bot host>:<WEBHOOK_PORT>/webhook` and `token:` set to the bot's `webhook-secrets.hungercore`.
-3. In each Discord server, run `/<bot-id> faf channel` in the target channel. `/<bot-id> faf clear` stops the posts.
+1. In `data/server.yaml`, give the server `faf-id: <id>`. Use the mod's `server-id` in `webhooks.yaml`: lowercase letters, digits, `-` or `_`, unique per bot.
+2. In the mod's `FeastAndFamine/webhooks.yaml` (in `config/` on Fabric, `plugins/` on Paper), turn webhooks on with `url: http://<bot host>:<WEBHOOK_PORT>/webhook` and `token:` set to the bot's `webhook-secrets.hungercore`.
+3. In each Discord server, run `/<bot-id> faf channel` in the target channel. `/<bot-id> faf clear` stops the posts. `/<bot-id> faf status` shows the state, tier and age the server last reported.
 
-The bot handles two events. `faf_state_changed` posts an embed with the server, the new and previous state, the cause, the next roll and, optionally, the effects. `faf_webhook_test` is sent by `/faf debug webhook` in game. Requests with a wrong token get HTTP 401, as with other HungerCore webhooks. Events for a `faf_id` that no server uses are ignored.
+The bot handles four events. An event that the mod sends twice is posted once.
+
+| Event | Posted as |
+|---|---|
+| `faf_state_changed` | The new and previous state, how long that lasted, the cause and, optionally, the effects |
+| `faf_tier_changed` | The state's new tier and the message players saw (off by default) |
+| `faf_transition_warning` | A change is coming; it does not say where to, because the mod does not (off by default) |
+| `faf_webhook_test` | Sent by `/faf debug webhook` in game |
+
+Requests with a wrong token get HTTP 401, as with other HungerCore webhooks. Events for a `faf_id` that no server uses are ignored.
 
 ### HungerNet (optional)
 

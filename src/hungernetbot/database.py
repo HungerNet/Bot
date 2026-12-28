@@ -1,3 +1,5 @@
+import json
+
 import aiosqlite
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +26,13 @@ CREATE TABLE IF NOT EXISTS guild_server_faf_channels (
     bot_id TEXT NOT NULL,
     channel_id INTEGER NOT NULL,
     PRIMARY KEY (guild_id, bot_id)
+);
+
+CREATE TABLE IF NOT EXISTS faf_worlds (
+    bot_id TEXT PRIMARY KEY,
+    world TEXT NOT NULL,
+    event TEXT,
+    updated_at REAL NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS guild_server_linked_roles (
@@ -270,6 +279,23 @@ class Database:
             (bot_id.lower(),),
         ) as cursor:
             return [dict(row) for row in await cursor.fetchall()]
+
+    async def setFafWorld(self, bot_id, world, event=None, updated_at=0):
+        '''Stores the world a Feast and Famine server last reported (the payload's `world` block).'''
+        await self._conn().execute(
+            'INSERT INTO faf_worlds (bot_id, world, event, updated_at) VALUES (?, ?, ?, ?) '
+            'ON CONFLICT(bot_id) DO UPDATE SET world = excluded.world, event = excluded.event, updated_at = excluded.updated_at',
+            (bot_id.lower(), json.dumps(world), event, updated_at),
+        )
+        await self._conn().commit()
+
+    async def getFafWorld(self, bot_id):
+        async with self._conn().execute(
+            'SELECT world, event, updated_at FROM faf_worlds WHERE bot_id = ?',
+            (bot_id.lower(),),
+        ) as cursor:
+            row = await cursor.fetchone()
+        return {**dict(row), 'world': json.loads(row['world'])} if row else None
 
     async def setServerLinkedRole(self, guild_id, bot_id, role_id):
         await self._conn().execute(
