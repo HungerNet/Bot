@@ -5,6 +5,7 @@ from discord import app_commands
 from mapres import res
 
 from ..embeds import brandedEmbed, statusEmoji, truncate
+from ..feastandfamine import worldStatusEmbed
 from .linkedrole import registerLinkedRoleCommands
 from .top import registerTopCommand
 
@@ -262,6 +263,14 @@ def _register_server_group(bot, server_config, server):
             await bot.database.clearServerFafChannel(interaction.guild_id, getattr(server_config, 'bot_id', server_config.name))
             await interaction.response.send_message(
                 embed=brandedEmbed(':undo_blue: Feast and Famine channel cleared', {'Server': display_name}),
+                ephemeral=ephemeral,
+            )
+
+        @faf_group.command(name='status', description='Show the world state the server last reported.')
+        async def fafStatus(interaction: discord.Interaction, ephemeral: bool = True):
+            record = await bot.database.getFafWorld(getattr(server_config, 'bot_id', server_config.name))
+            await interaction.response.send_message(
+                embed=worldStatusEmbed(feast_and_famine, record, display_name),
                 ephemeral=ephemeral,
             )
 
