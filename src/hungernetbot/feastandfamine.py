@@ -15,10 +15,34 @@ STATE_IDS = ('plenty', 'balance', 'famine_1', 'famine_2', 'famine_3', 'blight')
 STATE_CHANGED = 'faf_state_changed'
 TIER_CHANGED = 'faf_tier_changed'
 TRANSITION_WARNING = 'faf_transition_warning'
+CHAMPION_WARNING = 'faf_champion_warning'
+CHAMPION_APPEARED = 'faf_champion_appeared'
+CHAMPION_DEFEATED = 'faf_champion_defeated'
+SURGE_STARTED = 'faf_surge_started'
+SURGE_ENDED = 'faf_surge_ended'
+BOUNTY_COMPLETED = 'faf_bounty_completed'
 WEBHOOK_TEST = 'faf_webhook_test'
 
 # Which events are posted. Tiers only tell how old a state is, and a warning is followed by the change itself.
-DEFAULT_NOTIFY = {'state-changes': True, 'tier-changes': False, 'warnings': False}
+DEFAULT_NOTIFY = {
+    'state-changes': True,
+    'tier-changes': False,
+    'warnings': False,
+    'champions': True,
+    'surges': True,
+    'bounties': False,
+}
+
+# The colors of champions' boss bars in Minecraft.
+CHAMPION_COLORS = {
+    'pink': 0xE91E8C,
+    'blue': 0x3498DB,
+    'red': 0xE74C3C,
+    'green': 0x3BA55D,
+    'yellow': 0xE6C229,
+    'purple': 0x9B59B6,
+    'white': 0xDCDDDE,
+}
 
 DEFAULT_STATE_EMBEDS = {
     'plenty': {
@@ -316,6 +340,57 @@ def transitionWarningEmbed(settings, data, server_name):
     )
 
 
+def _championName(data):
+    champion = _mapping(data.get('champion'))
+    return truncate(champion.get('name') or champion.get('id') or 'A champion', 100)
+
+
+def championEmbed(settings, data, server_name):
+    '''A Blight's champion comes soon, is there, or was defeated (faf_champion_*).'''
+    event = data.get('event')
+    name = _championName(data)
+    fields = {}
+    if event == CHAMPION_WARNING:
+        title = f':triangle_alert_yellow: {name} is coming to {server_name}'
+        left = _duration(data.get('seconds_left'))
+        if left:
+            fields['Arrives in'] = (left, True)
+        fields['Where'] = ('The world spawn', True)
+    elif event == CHAMPION_APPEARED:
+        title = f':triangle_alert_red: {name} has appeared on {server_name}'
+        fields['Where'] = ('The world spawn', True)
+    else:
+        title = f':check: {name} was defeated on {server_name}'
+        players = data.get('players')
+        names = [str(player) for player in players if player] if isinstance(players, list) else []
+        if names:
+            fields['Defeated by'] = truncate(discord.utils.escape_markdown(', '.join(names)), 1024)
+        if data.get('weapon'):
+            fields['Left behind'] = truncate(data['weapon'], 200)
+    color = CHAMPION_COLORS.get(_mapping(data.get('champion')).get('color')) or settings.embedFor('blight').color
+    return brandedEmbed(title, fields, description=_message(data), color=color)
+
+
+def surgeEmbed(settings, data, server_name):
+    '''A Blight Surge begins or is over (faf_surge_started, faf_surge_ended).'''
+    if data.get('event') == SURGE_STARTED:
+        title = f':flame: A Blight Surge begins on {server_name}'
+    else:
+        title = f':clock_blue: The Blight Surge on {server_name} is over'
+    return brandedEmbed(title, {}, description=_message(data), color=settings.embedFor('blight').color)
+
+
+def bountyEmbed(settings, data, server_name):
+    '''A player completed a bounty (faf_bounty_completed).'''
+    bounty = _mapping(data.get('bounty'))
+    player = discord.utils.escape_markdown(truncate(data.get('player') or 'Somebody', 100))
+    return brandedEmbed(
+        f':check: Bounty completed on {server_name}',
+        {'Player': (player, True), 'Bounty': (truncate(bounty.get('name') or bounty.get('id') or 'Unknown', 200), True)},
+        color=settings.embedFor('plenty').color,
+    )
+
+
 def webhookTestEmbed(data, server_name):
     world = worldOf(data)
     fields = {'Server': server_name, 'Current state': _stateLabel(world.get('state'))}
@@ -474,10 +549,24 @@ def registerFeastAndFamineHandlers(server, bot):
             notify=settings.notify['warnings'],
         )
 
+    async def champion(data):
+        await handle(data, lambda server_name: championEmbed(settings, data, server_name), notify=settings.notify['champions'])
+
+    async def surge(data):
+        await handle(data, lambda server_name: surgeEmbed(settings, data, server_name), notify=settings.notify['surges'])
+
+    async def bounty(data):
+        await handle(data, lambda server_name: bountyEmbed(settings, data, server_name), notify=settings.notify['bounties'])
+
     async def webhookTest(data):
         await handle(data, lambda server_name: webhookTestEmbed(data, server_name))
 
     server.addHandler(STATE_CHANGED, stateChanged)
     server.addHandler(TIER_CHANGED, tierChanged)
     server.addHandler(TRANSITION_WARNING, transitionWarning)
+    for event in (CHAMPION_WARNING, CHAMPION_APPEARED, CHAMPION_DEFEATED):
+        server.addHandler(event, champion)
+    for event in (SURGE_STARTED, SURGE_ENDED):
+        server.addHandler(event, surge)
+    server.addHandler(BOUNTY_COMPLETED, bounty)
     server.addHandler(WEBHOOK_TEST, webhookTest)

@@ -331,6 +331,52 @@ def testTierAndWarningEmbeds():
     assert channel.sent[1]['content'] is None
 
 
+def _champion(event, **extra):
+    return payload(event, 'blight', 'Blight', 0, champion={'id': 'hollow', 'name': 'The Hollow', 'color': 'purple'}, **extra)
+
+
+def testChampionEmbeds():
+    bot, channel = createBot()
+    _post(
+        bot,
+        _champion('faf_champion_warning', seconds_left=120, message='The Hollow will appear at the world spawn in 2m.'),
+        _champion('faf_champion_appeared', message='The Hollow is looking at you.'),
+        _champion('faf_champion_defeated', players=['Steve_', 'Alex'], weapon='Voidrender'),
+        _champion('faf_champion_defeated', players=['Alex'], weapon=None),
+    )
+    coming, here, defeated, no_weapon = (sent['embed'] for sent in channel.sent)
+    assert coming.title.endswith('The Hollow is coming to SMP')
+    assert coming.description == 'The Hollow will appear at the world spawn in 2m.'
+    assert {field.name: field.value for field in coming.fields} == {'Arrives in': '2m', 'Where': 'The world spawn'}
+    assert here.title.endswith('The Hollow has appeared on SMP')
+    assert defeated.title.endswith('The Hollow was defeated on SMP')
+    assert {field.name: field.value for field in defeated.fields} == {'Defeated by': 'Steve\\_, Alex', 'Left behind': 'Voidrender'}
+    assert 'Left behind' not in {field.name for field in no_weapon.fields}
+    assert coming.color.value == here.color.value == 0x9B59B6
+    assert all(sent['content'] is None for sent in channel.sent)
+
+
+def testSurgesAndBounties():
+    surge = payload('faf_surge_started', 'blight', 'Blight', 0, message='The Blight surges.')
+    ended = payload('faf_surge_ended', 'blight', 'Blight', 0)
+    bounty = payload('faf_bounty_completed', 'blight', 'Blight', 0, player='Alex', bounty={'id': 'cull', 'name': 'Cull the Blighted'})
+    bot, channel = createBot()
+    _post(bot, surge, ended, bounty)
+    titles = [sent['embed'].title for sent in channel.sent]
+    assert len(titles) == 2 and 'begins on SMP' in titles[0] and 'is over' in titles[1]
+
+    bot, channel = createBot(notify={'champions': False, 'surges': False, 'bounties': True})
+    _post(bot, surge, _champion('faf_champion_appeared'), bounty)
+    (sent,) = channel.sent
+    assert {field.name: field.value for field in sent['embed'].fields} == {'Player': 'Alex', 'Bounty': 'Cull the Blighted'}
+
+
+def testChampionWithMissingFieldsIsStillPosted():
+    bot, channel = createBot()
+    _post(bot, payload('faf_champion_defeated', 'blight', 'Blight', 0, players='oops'))
+    assert 'A champion was defeated' in channel.sent[0]['embed'].title
+
+
 def testStateChangesCanBeTurnedOff():
     bot, channel = createBot(notify={'state-changes': False})
     _post(bot, statePayload('blight', 'Blight', 0))

@@ -110,6 +110,9 @@ feast-and-famine:
     state-changes: true
     tier-changes: false         # Balance or Plenty grew older
     warnings: false             # a change is coming; the change follows within minutes
+    champions: true             # a Blight's champion is coming, has appeared or was defeated
+    surges: true                # a Blight Surge begins or is over
+    bounties: false             # a player completed a bounty
   states:                       # per-state embed overrides: title, description, color
     famine_1:
       title: ':triangle_alert_yellow: Famine I'
@@ -123,13 +126,17 @@ Then link each Minecraft server and pick a channel:
 2. In the mod's `FeastAndFamine/webhooks.yaml` (in `config/` on Fabric, `plugins/` on Paper), turn webhooks on with `url: http://<bot host>:<WEBHOOK_PORT>/webhook` and `token:` set to the bot's `webhook-secrets.hungercore`.
 3. In each Discord server, run `/<bot-id> faf channel` in the target channel. `/<bot-id> faf clear` stops the posts. `/<bot-id> faf status` shows the state, tier and age the server last reported.
 
-The bot handles four events. An event that the mod sends twice is posted once.
+The bot handles these events. An event that the mod sends twice is posted once.
 
 | Event | Posted as |
 |---|---|
 | `faf_state_changed` | The new and previous state, how long that lasted, the cause and, optionally, the effects |
 | `faf_tier_changed` | The state's new tier and the message players saw (off by default) |
 | `faf_transition_warning` | A change is coming; it does not say where to, because the mod does not (off by default) |
+| `faf_champion_warning`, `faf_champion_appeared` | Which champion comes to the world spawn, and when, in the champion's color |
+| `faf_champion_defeated` | Who defeated it, and the weapon it left, if any |
+| `faf_surge_started`, `faf_surge_ended` | The message players saw |
+| `faf_bounty_completed` | The player and the bounty (off by default) |
 | `faf_webhook_test` | Sent by `/faf debug webhook` in game |
 
 Requests with a wrong token get HTTP 401, as with other HungerCore webhooks. Events for a `faf_id` that no server uses are ignored.
