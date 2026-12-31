@@ -1,5 +1,5 @@
 run: true
-version: '1.0-alpha.40'
+version: '1.0-alpha.41'
 description: |
   - Feast and Famine needs no setup anymore: HungerNet tells the bot what happens on servers that run it. Those get the `faf` commands by themselves, and others don't
   - `/<bot-id> faf status` shows the world right now instead of the last webhook
