@@ -1,10 +1,12 @@
 import logging
 import math
+import re
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
 
 import discord
+import yaml
 
 from .embeds import HUNGERNET_COLOR, brandedEmbed, truncate
 
@@ -15,9 +17,9 @@ STATE_IDS = ('plenty', 'balance', 'famine_1', 'famine_2', 'famine_3', 'blight')
 STATE_CHANGED = 'faf_state_changed'
 TIER_CHANGED = 'faf_tier_changed'
 TRANSITION_WARNING = 'faf_transition_warning'
-CHAMPION_WARNING = 'faf_champion_warning'
-CHAMPION_APPEARED = 'faf_champion_appeared'
-CHAMPION_DEFEATED = 'faf_champion_defeated'
+SCOURGE_WARNING = 'faf_scourge_warning'
+SCOURGE_APPEARED = 'faf_scourge_appeared'
+SCOURGE_DEFEATED = 'faf_scourge_defeated'
 SURGE_STARTED = 'faf_surge_started'
 SURGE_ENDED = 'faf_surge_ended'
 BOUNTY_COMPLETED = 'faf_bounty_completed'
@@ -28,13 +30,13 @@ DEFAULT_NOTIFY = {
     'state-changes': True,
     'tier-changes': False,
     'warnings': False,
-    'champions': True,
+    'scourges': True,
     'surges': True,
     'bounties': False,
 }
 
-# The colors of champions' boss bars in Minecraft.
-CHAMPION_COLORS = {
+# The colors of Scourges' boss bars in Minecraft.
+SCOURGE_COLORS = {
     'pink': 0xE91E8C,
     'blue': 0x3498DB,
     'red': 0xE74C3C,
@@ -115,6 +117,27 @@ def _color(value, label):
             raise ValueError(f'{label} must be an integer or a hex string such as "#C82828"') from exc
         return _color(parsed, label)
     raise ValueError(f'{label} must be an integer or a hex string such as "#C82828"')
+
+
+def migrateFeastAndFamineConfig(path):
+    '''Renames `notify.champions` in config.yaml, which Feast and Famine 1.0-dev.13 calls Scourges. Nothing else changes.'''
+    with open(path, encoding='utf-8', newline='') as file:
+        text = file.read()
+
+    def notify(content):
+        return _mapping(_mapping(_mapping(yaml.safe_load(content)).get('feast-and-famine')).get('notify'))
+
+    old = notify(text)
+    if 'champions' not in old or 'scourges' in old:
+        return
+    keys = list(re.finditer(r'''(?m)^(?![ \t]*\#).*?(?<![\w-])(champions)["']?[ \t]*:''', text))
+    for key in keys:
+        new = text[:key.start(1)] + 'scourges' + text[key.end(1):]
+        if notify(new) == {('scourges' if name == 'champions' else name): wanted for name, wanted in old.items()}:
+            with open(path, 'w', encoding='utf-8', newline='') as file:
+                file.write(new)
+            logger.info('config.yaml feast-and-famine.notify.champions is now called scourges')
+            return
 
 
 def parseFeastAndFamineConfig(value):
@@ -340,23 +363,23 @@ def transitionWarningEmbed(settings, data, server_name):
     )
 
 
-def _championName(data):
-    champion = _mapping(data.get('champion'))
-    return truncate(champion.get('name') or champion.get('id') or 'A champion', 100)
+def _scourgeName(data):
+    scourge = _mapping(data.get('scourge'))
+    return truncate(scourge.get('name') or scourge.get('id') or 'A Scourge', 100)
 
 
-def championEmbed(settings, data, server_name):
-    '''A Blight's champion comes soon, is there, or was defeated (faf_champion_*).'''
+def scourgeEmbed(settings, data, server_name):
+    '''A Blight's Scourge comes soon, is there, or was defeated (faf_scourge_*).'''
     event = data.get('event')
-    name = _championName(data)
+    name = _scourgeName(data)
     fields = {}
-    if event == CHAMPION_WARNING:
+    if event == SCOURGE_WARNING:
         title = f':triangle_alert_yellow: {name} is coming to {server_name}'
         left = _duration(data.get('seconds_left'))
         if left:
             fields['Arrives in'] = (left, True)
         fields['Where'] = ('The world spawn', True)
-    elif event == CHAMPION_APPEARED:
+    elif event == SCOURGE_APPEARED:
         title = f':triangle_alert_red: {name} has appeared on {server_name}'
         fields['Where'] = ('The world spawn', True)
     else:
@@ -367,7 +390,7 @@ def championEmbed(settings, data, server_name):
             fields['Defeated by'] = truncate(discord.utils.escape_markdown(', '.join(names)), 1024)
         if data.get('weapon'):
             fields['Left behind'] = truncate(data['weapon'], 200)
-    color = CHAMPION_COLORS.get(_mapping(data.get('champion')).get('color')) or settings.embedFor('blight').color
+    color = SCOURGE_COLORS.get(_mapping(data.get('scourge')).get('color')) or settings.embedFor('blight').color
     return brandedEmbed(title, fields, description=_message(data), color=color)
 
 
@@ -549,8 +572,8 @@ def registerFeastAndFamineHandlers(server, bot):
             notify=settings.notify['warnings'],
         )
 
-    async def champion(data):
-        await handle(data, lambda server_name: championEmbed(settings, data, server_name), notify=settings.notify['champions'])
+    async def scourge(data):
+        await handle(data, lambda server_name: scourgeEmbed(settings, data, server_name), notify=settings.notify['scourges'])
 
     async def surge(data):
         await handle(data, lambda server_name: surgeEmbed(settings, data, server_name), notify=settings.notify['surges'])
@@ -564,8 +587,8 @@ def registerFeastAndFamineHandlers(server, bot):
     server.addHandler(STATE_CHANGED, stateChanged)
     server.addHandler(TIER_CHANGED, tierChanged)
     server.addHandler(TRANSITION_WARNING, transitionWarning)
-    for event in (CHAMPION_WARNING, CHAMPION_APPEARED, CHAMPION_DEFEATED):
-        server.addHandler(event, champion)
+    for event in (SCOURGE_WARNING, SCOURGE_APPEARED, SCOURGE_DEFEATED):
+        server.addHandler(event, scourge)
     for event in (SURGE_STARTED, SURGE_ENDED):
         server.addHandler(event, surge)
     server.addHandler(BOUNTY_COMPLETED, bounty)

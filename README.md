@@ -110,7 +110,7 @@ feast-and-famine:
     state-changes: true
     tier-changes: false         # Balance or Plenty grew older
     warnings: false             # a change is coming; the change follows within minutes
-    champions: true             # a Blight's champion is coming, has appeared or was defeated
+    scourges: true              # a Blight's Scourge is coming, has appeared or was defeated
     surges: true                # a Blight Surge begins or is over
     bounties: false             # a player completed a bounty
   states:                       # per-state embed overrides: title, description, color
@@ -133,8 +133,8 @@ The bot handles these events. An event that the mod sends twice is posted once.
 | `faf_state_changed` | The new and previous state, how long that lasted, the cause and, optionally, the effects |
 | `faf_tier_changed` | The state's new tier and the message players saw (off by default) |
 | `faf_transition_warning` | A change is coming; it does not say where to, because the mod does not (off by default) |
-| `faf_champion_warning`, `faf_champion_appeared` | Which champion comes to the world spawn, and when, in the champion's color |
-| `faf_champion_defeated` | Who defeated it, and the weapon it left, if any |
+| `faf_scourge_warning`, `faf_scourge_appeared` | Which Scourge comes to the world spawn, and when, in the Scourge's color |
+| `faf_scourge_defeated` | Who defeated it, and the weapon it left, if any |
 | `faf_surge_started`, `faf_surge_ended` | The message players saw |
 | `faf_bounty_completed` | The player and the bounty (off by default) |
 | `faf_webhook_test` | Sent by `/faf debug webhook` in game |

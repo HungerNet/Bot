@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import discord
 import pytest
+import yaml
 from discord.ext import commands
 from fastapi.testclient import TestClient
 
@@ -12,6 +13,7 @@ from hungernetbot.database import Database, GuildSettings
 from hungernetbot.feastandfamine import (
     DEFAULT_STATE_EMBEDS,
     FeastAndFamineSettings,
+    migrateFeastAndFamineConfig,
     parseFeastAndFamineConfig,
     stateChangedEmbed,
     worldStatusEmbed,
@@ -331,18 +333,18 @@ def testTierAndWarningEmbeds():
     assert channel.sent[1]['content'] is None
 
 
-def _champion(event, **extra):
-    return payload(event, 'blight', 'Blight', 0, champion={'id': 'hollow', 'name': 'The Hollow', 'color': 'purple'}, **extra)
+def _scourge(event, **extra):
+    return payload(event, 'blight', 'Blight', 0, scourge={'id': 'hollow', 'name': 'The Hollow', 'color': 'purple'}, **extra)
 
 
-def testChampionEmbeds():
+def testScourgeEmbeds():
     bot, channel = createBot()
     _post(
         bot,
-        _champion('faf_champion_warning', seconds_left=120, message='The Hollow will appear at the world spawn in 2m.'),
-        _champion('faf_champion_appeared', message='The Hollow is looking at you.'),
-        _champion('faf_champion_defeated', players=['Steve_', 'Alex'], weapon='Voidrender'),
-        _champion('faf_champion_defeated', players=['Alex'], weapon=None),
+        _scourge('faf_scourge_warning', seconds_left=120, message='The Hollow will appear at the world spawn in 2m.'),
+        _scourge('faf_scourge_appeared', message='The Hollow is looking at you.'),
+        _scourge('faf_scourge_defeated', players=['Steve_', 'Alex'], weapon='Voidrender'),
+        _scourge('faf_scourge_defeated', players=['Alex'], weapon=None),
     )
     coming, here, defeated, no_weapon = (sent['embed'] for sent in channel.sent)
     assert coming.title.endswith('The Hollow is coming to SMP')
@@ -365,16 +367,16 @@ def testSurgesAndBounties():
     titles = [sent['embed'].title for sent in channel.sent]
     assert len(titles) == 2 and 'begins on SMP' in titles[0] and 'is over' in titles[1]
 
-    bot, channel = createBot(notify={'champions': False, 'surges': False, 'bounties': True})
-    _post(bot, surge, _champion('faf_champion_appeared'), bounty)
+    bot, channel = createBot(notify={'scourges': False, 'surges': False, 'bounties': True})
+    _post(bot, surge, _scourge('faf_scourge_appeared'), bounty)
     (sent,) = channel.sent
     assert {field.name: field.value for field in sent['embed'].fields} == {'Player': 'Alex', 'Bounty': 'Cull the Blighted'}
 
 
-def testChampionWithMissingFieldsIsStillPosted():
+def testScourgeWithMissingFieldsIsStillPosted():
     bot, channel = createBot()
-    _post(bot, payload('faf_champion_defeated', 'blight', 'Blight', 0, players='oops'))
-    assert 'A champion was defeated' in channel.sent[0]['embed'].title
+    _post(bot, payload('faf_scourge_defeated', 'blight', 'Blight', 0, players='oops'))
+    assert 'A Scourge was defeated' in channel.sent[0]['embed'].title
 
 
 def testStateChangesCanBeTurnedOff():
@@ -475,3 +477,22 @@ def testFafChannelsArePersistedPerGuildAndServer(tmp_path):
             await database.close()
 
     asyncio.run(scenario())
+
+
+def testTheOldNameInConfigIsReplaced(tmp_path):
+    config = tmp_path / 'config.yaml'
+    config.write_text(
+        '# my champions: all of them\nchampions: 3\nfeast-and-famine:\n  enabled: true\n  notify:\n'
+        '    champions: false   # not these\n    surges: true\n'
+    )
+    migrateFeastAndFamineConfig(config)
+    text = config.read_text()
+    assert text.startswith('# my champions: all of them\nchampions: 3\n')
+    assert '    scourges: false   # not these\n' in text
+    assert parseFeastAndFamineConfig(yaml.safe_load(text)['feast-and-famine']).notify['scourges'] is False
+    migrateFeastAndFamineConfig(config)
+    assert config.read_text() == text
+
+    config.write_text('feast-and-famine: false\n')
+    migrateFeastAndFamineConfig(config)
+    assert config.read_text() == 'feast-and-famine: false\n'

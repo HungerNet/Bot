@@ -1,7 +1,7 @@
 from .config import EnvironmentSettings
 from .configmanager import ServerConfigManager
 from .configclasses.application import ApplicationConfig
-from .feastandfamine import parseFeastAndFamineConfig
+from .feastandfamine import migrateFeastAndFamineConfig, parseFeastAndFamineConfig
 from mapres.configloader import loadConfig
 
 
@@ -15,6 +15,8 @@ class SettingsManager:
         self.permissions_path = data_directory / 'permissions.yaml'
         config_path = data_directory / 'config.yaml'
         try:
+            if config_path.is_file():
+                migrateFeastAndFamineConfig(config_path)
             self.application_config = loadConfig(ApplicationConfig, runtime_path=str(config_path))
         except Exception as exc:
             raise ValueError(f'Could not read configuration {config_path}: {exc}') from exc

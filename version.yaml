@@ -1,4 +1,5 @@
 run: true
-version: '1.0-alpha.38'
+version: '1.0-alpha.39'
 description: |
-  - `/<server> top` has a leaderboard for villager trades
+  - Feast and Famine 1.0-dev.13 is supported: it calls champions Scourges, also in its webhooks. Update both together
+  - `notify.champions` in `config.yaml` becomes `notify.scourges` by itself

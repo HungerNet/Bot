@@ -21,7 +21,7 @@ webhook-secrets:
 #     state-changes: true
 #     tier-changes: false        # Balance or Plenty grew older (Settled, Restless, ...)
 #     warnings: false            # a change is coming; the change itself follows within minutes
-#     champions: true            # a Blight's champion is coming, has appeared or was defeated
+#     scourges: true             # a Blight's Scourge is coming, has appeared or was defeated
 #     surges: true               # a Blight Surge begins or is over
 #     bounties: false            # a player completed a bounty
 #   states:                      # optional per-state embed overrides ({server}, {state}, {previous_state}, {stage})
