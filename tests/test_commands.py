@@ -12,6 +12,7 @@ from hungernetbot.commands.permissions import registerPermissionCommands
 from hungernetbot.commands.restart import RestartConfirmationView, registerRestartCommand
 from hungernetbot.commands.server import registerServerCommands
 from hungernetbot.feastandfamine import parseFeastAndFamineConfig
+from hungernetbot.hungernet import HungerNetSettings
 
 
 def testRegistersPublicAndDynamicServerCommandGroups():
@@ -315,10 +316,11 @@ def testHelpFitsWithinDiscordsLimitWithManyServers():
 def testNotificationChannelsNeedADiscordServer(group, name, arguments, guild_id):
     bot = commands.Bot(command_prefix='!', intents=discord.Intents.none())
     smp = SimpleNamespace(
-        name='smp', bot_id='smp', display_name='SMP', description='SMP', oxide_id='smp', faf_id='smp',
-        calagoapi_enabled=False, minecraft_server=False,
+        name='smp', bot_id='smp', display_name='SMP', description='SMP', oxide_id='smp',
+        calagoapi_enabled=False, minecraft_server=False, hungernet=HungerNetSettings('hnmb_' + 'x' * 20),
     )
-    bot.settings = SimpleNamespace(servers=[smp], feast_and_famine=parseFeastAndFamineConfig({'enabled': True}))
+    bot.settings = SimpleNamespace(servers=[smp], feast_and_famine=parseFeastAndFamineConfig(None))
+    bot.feast_and_famine = SimpleNamespace(installed={'smp'})
     bot.servers = {'smp': object()}
     bot.database = AsyncMock()
     registerServerCommands(bot)

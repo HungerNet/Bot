@@ -1,5 +1,3 @@
-import json
-
 import aiosqlite
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,11 +26,13 @@ CREATE TABLE IF NOT EXISTS guild_server_faf_channels (
     PRIMARY KEY (guild_id, bot_id)
 );
 
-CREATE TABLE IF NOT EXISTS faf_worlds (
+-- The world is asked from HungerNet since 1.0-alpha.41.
+DROP TABLE IF EXISTS faf_worlds;
+
+CREATE TABLE IF NOT EXISTS feast_and_famine (
     bot_id TEXT PRIMARY KEY,
-    world TEXT NOT NULL,
-    event TEXT,
-    updated_at REAL NOT NULL
+    last INTEGER NOT NULL,
+    installed INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS guild_server_linked_roles (
@@ -280,22 +280,21 @@ class Database:
         ) as cursor:
             return [dict(row) for row in await cursor.fetchall()]
 
-    async def setFafWorld(self, bot_id, world, event=None, updated_at=0):
-        '''Stores the world a Feast and Famine server last reported (the payload's `world` block).'''
+    async def setFeastAndFamine(self, bot_id, last, installed):
+        '''Remembers the last news of a server that was handled, and whether it runs Feast and Famine.'''
         await self._conn().execute(
-            'INSERT INTO faf_worlds (bot_id, world, event, updated_at) VALUES (?, ?, ?, ?) '
-            'ON CONFLICT(bot_id) DO UPDATE SET world = excluded.world, event = excluded.event, updated_at = excluded.updated_at',
-            (bot_id.lower(), json.dumps(world), event, updated_at),
+            'INSERT INTO feast_and_famine (bot_id, last, installed) VALUES (?, ?, ?) '
+            'ON CONFLICT(bot_id) DO UPDATE SET last = excluded.last, installed = excluded.installed',
+            (bot_id.lower(), last, installed),
         )
         await self._conn().commit()
 
-    async def getFafWorld(self, bot_id):
+    async def getFeastAndFamine(self, bot_id):
         async with self._conn().execute(
-            'SELECT world, event, updated_at FROM faf_worlds WHERE bot_id = ?',
-            (bot_id.lower(),),
+            'SELECT last, installed FROM feast_and_famine WHERE bot_id = ?', (bot_id.lower(),),
         ) as cursor:
             row = await cursor.fetchone()
-        return {**dict(row), 'world': json.loads(row['world'])} if row else None
+        return {'last': row['last'], 'installed': bool(row['installed'])} if row else None
 
     async def setServerLinkedRole(self, guild_id, bot_id, role_id):
         await self._conn().execute(

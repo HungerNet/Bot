@@ -67,7 +67,6 @@ servers:
     minecraft-server: false
 
   - bot-id: smp
-    oxide-id: smp
     display-name: SMP
     description: Survival server
     calagoapi-enabled: true
@@ -93,57 +92,13 @@ servers:
         token-secret: replace-with-64-hex-token-secret
 ```
 
+[Oxide](https://github.com/HungerNet/Oxide) should call a server by its `bot-id`. If it has another name there, set `oxide-id`; `oxide-id: false` is for a Calagopus server that doesn't use Oxide, and leaves out its `oxide` commands.
+
 For Calagopus, allocate one `SERVER_PORT`. Both webhook routes share it: `/github/webhook` for GitHub and `/webhook` for HungerBridge.
-
-### Feast and Famine (optional)
-
-Feast and Famine (Fabric, Paper, Purpur and Folia) sends a webhook whenever a server's world state changes (Plenty, Balance, Famine I–III, Blight). The bot can post these changes as Discord embeds. The integration is off by default (`feast-and-famine: false`). While it is off, the bot registers no Feast and Famine webhook handlers and no `faf` commands.
-
-To enable it, replace `false` with a mapping in `data/config.yaml`. Every key is optional:
-
-```yaml
-feast-and-famine:
-  enabled: true
-  show-effects: true            # list the state's gameplay effects in the embed
-  mention-owner-on: [blight]    # mention the alert owner (/settings owner) for these states
-  notify:                       # which events are posted
-    state-changes: true
-    tier-changes: false         # Balance or Plenty grew older
-    warnings: false             # a change is coming; the change follows within minutes
-    scourges: true              # a Blight's Scourge is coming, has appeared or was defeated
-    surges: true                # a Blight Surge begins or is over
-    bounties: false             # a player completed a bounty
-  states:                       # per-state embed overrides: title, description, color
-    famine_1:
-      title: ':triangle_alert_yellow: Famine I'
-      description: 'Crops wither. Hunger comes faster.'
-      color: '#E6C229'
-```
-
-Then link each Minecraft server and pick a channel:
-
-1. In `data/server.yaml`, give the server `faf-id: <id>`. Use the mod's `server-id` in `webhooks.yaml`: lowercase letters, digits, `-` or `_`, unique per bot.
-2. In the mod's `FeastAndFamine/webhooks.yaml` (in `config/` on Fabric, `plugins/` on Paper), turn webhooks on with `url: http://<bot host>:<WEBHOOK_PORT>/webhook` and `token:` set to the bot's `webhook-secrets.hungercore`.
-3. In each Discord server, run `/<bot-id> faf channel` in the target channel. `/<bot-id> faf clear` stops the posts. `/<bot-id> faf status` shows the state, tier and age the server last reported.
-
-The bot handles these events. An event that the mod sends twice is posted once.
-
-| Event | Posted as |
-|---|---|
-| `faf_state_changed` | The new and previous state, how long that lasted, the cause and, optionally, the effects |
-| `faf_tier_changed` | The state's new tier and the message players saw (off by default) |
-| `faf_transition_warning` | A change is coming; it does not say where to, because the mod does not (off by default) |
-| `faf_scourge_warning`, `faf_scourge_appeared` | Which Scourge comes to the world spawn, and when, in the Scourge's color |
-| `faf_scourge_defeated` | Who defeated it, and the weapon it left, if any |
-| `faf_surge_started`, `faf_surge_ended` | The message players saw |
-| `faf_bounty_completed` | The player and the bounty (off by default) |
-| `faf_webhook_test` | Sent by `/faf debug webhook` in game |
-
-Requests with a wrong token get HTTP 401, as with other HungerCore webhooks. Events for a `faf_id` that no server uses are ignored.
 
 ### HungerNet (optional)
 
-A Minecraft server that reports to HungerNet can have its leaderboards in Discord, and a role for players who linked their account. Both are off until the server has a HungerNet token in `data/server.yaml`; without one, the bot registers no `top` or `linked-role` commands and never contacts HungerNet.
+A Minecraft server that reports to HungerNet can have its leaderboards in Discord, a role for players who linked their account, and the news of Feast and Famine. All of it is off until the server has a HungerNet token in `data/server.yaml`; without one, the bot registers no `top`, `linked-role` or `faf` commands and never contacts HungerNet.
 
 1. In HungerNet's admin, open **Minecraft**, choose the server, select **Connect the Discord bot**, and copy the token. It is shown once.
 2. Add it to that server in `data/server.yaml`, then restart the bot:
@@ -185,9 +140,40 @@ To get the role, a player types `/link` in game, opens the link while signed in 
 - Run `/<bot-id> linked-role clear` before you remove the token from `server.yaml`. Otherwise members keep the role.
 - The bot does not need the privileged Server Members intent for this.
 
+### Feast and Famine
+
+If a server runs [Feast and Famine](https://github.com/HungerNet/Feast-and-Famine), HungerNet knows it from the server and tells the bot. There is nothing to set up besides the server's HungerNet token: the server gets the `faf` commands, and servers without the mod don't.
+
+- `/<bot-id> faf channel` chooses where its news is posted: the world's state (Plenty, Balance, Famine I–III, Blight), Scourges and Blight Surges. `/<bot-id> faf clear` stops the posts.
+- `/<bot-id> faf status` shows the world right now.
+
+The bot asks every 10 seconds. News from while the bot was off is posted when it's back, unless it is more than an hour old. When a server gets the mod while the bot is running, its commands appear by themselves; when it loses the mod, they go the next time the bot starts.
+
+How the news looks can be changed in `data/config.yaml`. Every key is optional:
+
+```yaml
+feast-and-famine:
+  show-effects: true            # list the state's gameplay effects in the embed
+  mention-owner-on: [blight]    # mention the alert owner (/settings owner) for these states
+  notify:                       # what is posted
+    state-changes: true
+    tier-changes: false         # Balance or Plenty grew older
+    warnings: false             # a change is coming; it doesn't say where to, because the mod doesn't
+    scourges: true              # a Blight's Scourge is coming, has appeared or was defeated
+    surges: true                # a Blight Surge begins or is over
+    bounties: false             # a player completed a bounty
+  states:                       # per-state embed changes: title, description, color
+    famine_1:
+      title: ':triangle_alert_yellow: Famine I'
+      description: 'Crops wither. Hunger comes faster.'
+      color: '#E6C229'
+```
+
+`/faf debug webhook` in the game sends a test.
+
 ## Commands
 
-- `/settings show`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. Use `/bot-id oxide channel` or `/bot-id oxide clear` to configure Oxide notifications for a specific server, and `/bot-id faf channel` or `/bot-id faf clear` for Feast and Famine notifications (only when that integration is enabled and the server has a `faf-id`). `/bot-id linked-role set` and `/bot-id linked-role clear` manage the [linked player role](#linked-player-role) (only when the server has a HungerNet token). Access is controlled by `data/permissions.yaml`.
+- `/settings show`, `/settings notification-channel`, `/settings owner`, and `/settings clear` configure per-server values. Use `/bot-id oxide channel` or `/bot-id oxide clear` to configure Oxide notifications for a specific server, and `/bot-id faf channel` or `/bot-id faf clear` for Feast and Famine notifications (only when the server runs the mod). `/bot-id linked-role set` and `/bot-id linked-role clear` manage the [linked player role](#linked-player-role) (only when the server has a HungerNet token). Access is controlled by `data/permissions.yaml`.
 - Settings are independent per Discord server. Without a notification channel, the bot skips its ready notification. Oxide channels are configured separately for each server, and the alert owner is only mentioned in critical alerts.
 - Each configured YAML server name becomes a top-level command group, such as `/smp status`, `/smp players`, and `/smp power`. Servers with a HungerNet token also have [`/smp top`](#leaderboards).
 - CalagoAPI-backed servers expose `/bot-id power`; HungerBridge-only servers omit panel power controls. Both server types expose bridge-backed `/bot-id players`, `/bot-id admin statistics`, and `/bot-id admin run` when configured as Minecraft servers. On other CalagoAPI-backed servers, `/bot-id admin run` sends the command through the panel, which returns no output.

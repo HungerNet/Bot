@@ -4,7 +4,6 @@ import discord
 from hungercore.webhook import WebhookServer
 
 from .embeds import FIELD_VALUE_LIMIT, brandedEmbed, truncate
-from .feastandfamine import registerFeastAndFamineHandlers
 
 
 logger = logging.getLogger(__name__)
@@ -159,9 +158,4 @@ def createBridgeWebhook(bot):
     server.addHandler('sampling_fail', samplingFailed)
     server.addHandler('', unknownEvent)
     server.addHandler('unknown', unknownEvent)
-
-    feast_and_famine = getattr(settings, 'feast_and_famine', None)
-    if feast_and_famine is not None and feast_and_famine.enabled:
-        registerFeastAndFamineHandlers(server, bot)
-        logger.info('Feast and Famine notifications enabled.')
     return server

@@ -1,8 +1,10 @@
 import re
+from pathlib import Path
 
 from mapres.configloader import loadConfig
 
 from .configclasses.server import ServerConfig, ServerSettings
+from .feastandfamine import migrateServerConfig
 from .hungernet import parseHungerNetConfig
 
 
@@ -12,6 +14,8 @@ class ServerConfigManager:
         ServerConfig.__user_config_path__ = str(config_path)
 
         try:
+            if Path(config_path).is_file():
+                migrateServerConfig(config_path)
             self.config = loadConfig(ServerConfig, runtime_path=str(config_path))
         except Exception as exc:
             raise ValueError(f'Could not read server configuration {config_path}: {exc}') from exc
@@ -24,7 +28,6 @@ class ServerConfigManager:
 
         servers = []
         names = set()
-        faf_ids = set()
         reserved_names = {'github', 'settings', 'permissions', 'restart', 'post', 'ping', 'help'}
 
         for index, entry in enumerate(entries):
@@ -39,18 +42,15 @@ class ServerConfigManager:
                 raise ValueError(f'{label}.name is duplicated or conflicts with an existing command: {name}')
             names.add(name)
 
+            # Oxide's name for the server is the bot's, unless said otherwise; false means it doesn't use Oxide.
             oxide_id = entry.get('oxide-id')
+            if oxide_id is None and entry.get('calagoapi-enabled') is True and isinstance(entry.get('minecraft-server'), dict):
+                oxide_id = name
+            elif oxide_id is False:
+                oxide_id = None
             if oxide_id is not None:
                 if not isinstance(oxide_id, str) or not re.fullmatch(r'[a-z0-9_-]{1,32}', oxide_id):
                     raise ValueError(f'{label}.oxide-id must be a 1-32 character lowercase Oxide server ID')
-
-            faf_id = entry.get('faf-id')
-            if faf_id is not None:
-                if not isinstance(faf_id, str) or not re.fullmatch(r'[a-z0-9_-]{1,32}', faf_id):
-                    raise ValueError(f'{label}.faf-id must be a 1-32 character lowercase Feast and Famine server ID')
-                if faf_id in faf_ids:
-                    raise ValueError(f'{label}.faf-id is duplicated: {faf_id}')
-                faf_ids.add(faf_id)
 
             hungernet = parseHungerNetConfig(entry.get('hungernet'), f'{label}.hungernet')
 
@@ -129,7 +129,6 @@ class ServerConfigManager:
                 name=name,
                 bot_id=name,
                 oxide_id=oxide_id,
-                faf_id=faf_id,
                 calagoapi_enabled=panel_enabled,
                 description=description,
                 server_id=server_id,

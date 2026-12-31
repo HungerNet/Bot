@@ -9,9 +9,11 @@ from discord.ext import commands
 from hungerbridge import BridgeClient
 
 from .commands import registerCommands
+from .commands.feastandfamine import registerFeastAndFamineCommands
 from .settings import SettingsManager
 from .database import Database
 from .embeds import brandedEmbed, statusEmoji
+from .feastandfamine import FeastAndFamineNews
 from .github import createGithubRouter
 from .github.dispatcher import GitHubDispatcher
 from .linkedrole import LinkedRoles
@@ -56,6 +58,7 @@ class HungerNetBot(commands.Bot):
         self.servers = {}
         self.bridge_webhook = None
         self.linked_roles = None
+        self.feast_and_famine = None
         self._webhook_task = None
         self._panel_check_task = None
         self._ready_notification_sent = False
@@ -100,6 +103,8 @@ class HungerNetBot(commands.Bot):
 
         if any(server_config.hungernet is not None for server_config in self.settings.servers):
             self.linked_roles = LinkedRoles(self)
+            self.feast_and_famine = FeastAndFamineNews(self, found=self._addFeastAndFamineCommands)
+            await self.feast_and_famine.prepare()
 
         registerCommands(self)
         dispatcher = GitHubDispatcher(self, self.database)
@@ -111,6 +116,22 @@ class HungerNetBot(commands.Bot):
             self.linked_roles.start()
 
         await _syncCommands(self.tree, self.settings.dev_guild_ids)
+        if self.feast_and_famine is not None:
+            self.feast_and_famine.start()
+
+    async def _addFeastAndFamineCommands(self, server_config):
+        '''For a server that got the mod while the bot is running. If it loses it, they go at the next start.'''
+        guilds = [discord.Object(id=guild_id) for guild_id in self.settings.dev_guild_ids] or [None]
+        # The development guilds share one group with each other.
+        group = self.tree.get_command(server_config.name, guild=guilds[0])
+        if group is None or group.get_command('faf') is not None:
+            return
+        registerFeastAndFamineCommands(group, self, server_config)
+        try:
+            for guild in guilds:
+                await self.tree.sync(guild=guild)
+        except discord.HTTPException:
+            logger.exception('Could not add the faf commands of %s; they come with the next start.', server_config.name)
 
     async def _checkPanelServers(self):
         '''Warns about panel servers that cannot be loaded, such as a mistyped server-id.'''
@@ -172,6 +193,8 @@ class HungerNetBot(commands.Bot):
             self._panel_check_task.cancel()
         if self.linked_roles is not None:
             await self.linked_roles.close()
+        if self.feast_and_famine is not None:
+            await self.feast_and_famine.close()
         for server in self.servers.values():
             server.close()
         if self.panel is not None:

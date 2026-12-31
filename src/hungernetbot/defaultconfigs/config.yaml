@@ -8,26 +8,24 @@ bot:
   development-guild-ids: []
 
 webhook-secrets:
-  hungercore: CHANGE_ME # webhook powered by hungercore, used by oxide and feast and famine
+  hungercore: CHANGE_ME # webhook powered by hungercore, used by oxide
   github: CHANGE_ME # webhook used by github
 
-# Feast and Famine world-state notifications (optional). false disables the integration:
-# no webhook handlers, no /<bot-id> faf commands. To enable, replace false with a mapping:
+# How the news of Feast and Famine is posted (optional; without this, as shown here). HungerNet has it
+# from every server with a hungernet token in server.yaml that runs the mod. Choose the channel in
+# Discord with /<bot-id> faf channel.
 # feast-and-famine:
-#   enabled: true
 #   show-effects: true           # list the state's gameplay effects in the embed
 #   mention-owner-on: [blight]   # states whose notification mentions the alert owner
-#   notify:                      # which events are posted
+#   notify:                      # what is posted
 #     state-changes: true
 #     tier-changes: false        # Balance or Plenty grew older (Settled, Restless, ...)
 #     warnings: false            # a change is coming; the change itself follows within minutes
 #     scourges: true             # a Blight's Scourge is coming, has appeared or was defeated
 #     surges: true               # a Blight Surge begins or is over
 #     bounties: false            # a player completed a bounty
-#   states:                      # optional per-state embed overrides ({server}, {state}, {previous_state}, {stage})
+#   states:                      # per-state embed changes ({server}, {state}, {previous_state}, {stage})
 #     famine_1:
 #       title: ':triangle_alert_yellow: {state} has begun on {server}'
 #       description: 'Crops wither. Hunger comes faster.'
 #       color: '#E6C229'
-# Then give each server a faf-id in server.yaml (server-id in the mod's webhooks.yaml).
-feast-and-famine: false

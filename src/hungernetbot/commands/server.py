@@ -5,7 +5,8 @@ from discord import app_commands
 from mapres import res
 
 from ..embeds import brandedEmbed, statusEmoji, truncate
-from ..feastandfamine import worldStatusEmbed
+from .common import outsideServer
+from .feastandfamine import registerFeastAndFamineCommands
 from .linkedrole import registerLinkedRoleCommands
 from .top import registerTopCommand
 
@@ -19,18 +20,6 @@ async def _deny(interaction, ephemeral=True):
         embed=brandedEmbed(':ban: Access denied', {'Reason': 'You do not have permission to use this command.'}),
         ephemeral=ephemeral,
     )
-
-
-async def _outsideServer(interaction, ephemeral):
-    '''Whether this is a direct message, after telling the user that the command needs a Discord server.'''
-    # Discord ignores guild_only on subcommands, so it offers them in direct messages too.
-    if interaction.guild_id is not None:
-        return False
-    await interaction.response.send_message(
-        embed=brandedEmbed(':circle_alert: Not available here', {'Reason': 'Use this command in a Discord server.'}),
-        ephemeral=ephemeral,
-    )
-    return True
 
 
 class PowerControlView(discord.ui.View):
@@ -218,7 +207,7 @@ def _register_server_group(bot, server_config, server):
         @oxide_group.command(name='channel', description='Set the Oxide notification channel.')
         @app_commands.describe(channel='Text channel for Oxide notifications')
         async def oxideChannel(interaction: discord.Interaction, channel: discord.TextChannel, ephemeral: bool = True):
-            if await _outsideServer(interaction, ephemeral):
+            if await outsideServer(interaction, ephemeral):
                 return
             await bot.database.setServerOxideChannel(interaction.guild_id, getattr(server_config, 'bot_id', server_config.name), channel.id)
             await interaction.response.send_message(
@@ -228,7 +217,7 @@ def _register_server_group(bot, server_config, server):
 
         @oxide_group.command(name='clear', description='Clear the Oxide notification channel.')
         async def clearOxideChannel(interaction: discord.Interaction, ephemeral: bool = True):
-            if await _outsideServer(interaction, ephemeral):
+            if await outsideServer(interaction, ephemeral):
                 return
             await bot.database.clearServerOxideChannel(interaction.guild_id, getattr(server_config, 'bot_id', server_config.name))
             await interaction.response.send_message(
@@ -238,48 +227,12 @@ def _register_server_group(bot, server_config, server):
 
         group.add_command(oxide_group)
 
-    feast_and_famine = getattr(getattr(bot, 'settings', None), 'feast_and_famine', None)
-    faf_id = getattr(server_config, 'faf_id', None)
-    if faf_id and feast_and_famine is not None and feast_and_famine.enabled:
-        faf_group = app_commands.Group(name='faf', description=f'Feast and Famine notifications for {display_name}.')
-
-        @faf_group.command(name='channel', description='Set the Feast and Famine notification channel.')
-        @app_commands.describe(channel='Text channel for world-state notifications')
-        @app_commands.guild_only()
-        async def fafChannel(interaction: discord.Interaction, channel: discord.TextChannel, ephemeral: bool = True):
-            if await _outsideServer(interaction, ephemeral):
-                return
-            await bot.database.setServerFafChannel(interaction.guild_id, getattr(server_config, 'bot_id', server_config.name), channel.id)
-            await interaction.response.send_message(
-                embed=brandedEmbed(':check: Feast and Famine channel updated', {'Server': display_name, 'Channel': channel.mention}),
-                ephemeral=ephemeral,
-            )
-
-        @faf_group.command(name='clear', description='Clear the Feast and Famine notification channel.')
-        @app_commands.guild_only()
-        async def clearFafChannel(interaction: discord.Interaction, ephemeral: bool = True):
-            if await _outsideServer(interaction, ephemeral):
-                return
-            await bot.database.clearServerFafChannel(interaction.guild_id, getattr(server_config, 'bot_id', server_config.name))
-            await interaction.response.send_message(
-                embed=brandedEmbed(':undo_blue: Feast and Famine channel cleared', {'Server': display_name}),
-                ephemeral=ephemeral,
-            )
-
-        @faf_group.command(name='status', description='Show the world state the server last reported.')
-        async def fafStatus(interaction: discord.Interaction, ephemeral: bool = True):
-            record = await bot.database.getFafWorld(getattr(server_config, 'bot_id', server_config.name))
-            await interaction.response.send_message(
-                embed=worldStatusEmbed(feast_and_famine, record, display_name),
-                ephemeral=ephemeral,
-            )
-
-        group.add_command(faf_group)
-
     if getattr(server_config, 'hungernet', None) is not None:
         registerTopCommand(group, server_config)
         if getattr(bot, 'linked_roles', None) is not None:
             registerLinkedRoleCommands(group, bot, server_config)
+        if server_config.bot_id in getattr(getattr(bot, 'feast_and_famine', None), 'installed', ()):
+            registerFeastAndFamineCommands(group, bot, server_config)
 
     group.add_command(admin_group)
     bot.tree.add_command(group)

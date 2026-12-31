@@ -1,17 +1,27 @@
+'''Feast and Famine: its news and its world, which HungerNet gets from the Minecraft server.'''
+
+import asyncio
 import logging
 import math
 import re
 import time
-from collections import OrderedDict
 from dataclasses import dataclass, field
+from datetime import datetime
 
+import aiohttp
 import discord
 import yaml
 
 from .embeds import HUNGERNET_COLOR, brandedEmbed, truncate
+from .hungernet import HungerNetUnavailable, newSession, request, unreadable
 
 
 logger = logging.getLogger(__name__)
+
+POLL_SECONDS = 10
+RETRY_SECONDS = 60  # After HungerNet could not be asked.
+START_TIMEOUT_SECONDS = 5  # The bot does not wait longer for HungerNet before it starts.
+NEWS_AGE_SECONDS = 60 * 60  # Older news is not worth posting, such as after the bot was off.
 
 STATE_IDS = ('plenty', 'balance', 'famine_1', 'famine_2', 'famine_3', 'blight')
 STATE_CHANGED = 'faf_state_changed'
@@ -89,7 +99,6 @@ class StateEmbed:
 
 @dataclass
 class FeastAndFamineSettings:
-    enabled: bool = False
     show_effects: bool = True
     mention_owner_on: frozenset = frozenset()
     states: dict = field(default_factory=dict)
@@ -119,37 +128,129 @@ def _color(value, label):
     raise ValueError(f'{label} must be an integer or a hex string such as "#C82828"')
 
 
-def migrateFeastAndFamineConfig(path):
-    '''Renames `notify.champions` in config.yaml, which Feast and Famine 1.0-dev.13 calls Scourges. Nothing else changes.'''
+# Configuration files of earlier versions
+
+CONFIG_COMMENT = '''# How the news of Feast and Famine is posted (optional; without this, as shown here). HungerNet has it
+# from every server with a hungernet token in server.yaml that runs the mod. Choose the channel in
+# Discord with /<bot-id> faf channel.
+# feast-and-famine:
+#   show-effects: true           # list the state\'s gameplay effects in the embed
+#   mention-owner-on: [blight]   # states whose notification mentions the alert owner
+#   notify:                      # what is posted
+#     state-changes: true
+#     tier-changes: false        # Balance or Plenty grew older (Settled, Restless, ...)
+#     warnings: false            # a change is coming; the change itself follows within minutes
+#     scourges: true             # a Blight\'s Scourge is coming, has appeared or was defeated
+#     surges: true               # a Blight Surge begins or is over
+#     bounties: false            # a player completed a bounty
+#   states:                      # per-state embed changes ({server}, {state}, {previous_state}, {stage})
+#     famine_1:
+#       title: \':triangle_alert_yellow: {state} has begun on {server}\'
+#       description: \'Crops wither. Hunger comes faster.\'
+#       color: \'#E6C229\'
+'''
+
+_OLD_COMMENT = re.compile(r'(?m)^# Feast and Famine world-state notifications \(optional\).*\n(?:^#.*\n)*')
+
+
+def _read(path):
     with open(path, encoding='utf-8', newline='') as file:
-        text = file.read()
+        return file.read()
 
-    def notify(content):
-        return _mapping(_mapping(_mapping(yaml.safe_load(content)).get('feast-and-famine')).get('notify'))
 
-    old = notify(text)
-    if 'champions' not in old or 'scourges' in old:
-        return
-    keys = list(re.finditer(r'''(?m)^(?![ \t]*\#).*?(?<![\w-])(champions)["']?[ \t]*:''', text))
-    for key in keys:
-        new = text[:key.start(1)] + 'scourges' + text[key.end(1):]
-        if notify(new) == {('scourges' if name == 'champions' else name): wanted for name, wanted in old.items()}:
-            with open(path, 'w', encoding='utf-8', newline='') as file:
-                file.write(new)
-            logger.info('config.yaml feast-and-famine.notify.champions is now called scourges')
-            return
+def _write(path, text):
+    with open(path, 'w', encoding='utf-8', newline='') as file:
+        file.write(text)
+
+
+def _edited(text, pattern, replacement, wanted):
+    '''`text` with the first match of `pattern` replaced that gives the YAML content `wanted`; None if there is none.'''
+    for match in re.finditer(pattern, text):
+        new = text[:match.start()] + match.expand(replacement) + text[match.end():]
+        try:
+            if yaml.safe_load(new) == wanted:
+                return new
+        except yaml.YAMLError:
+            continue
+    return None
+
+
+def _renameChampions(text):
+    '''Feast and Famine 1.0-dev.13 calls them Scourges.'''
+    config = yaml.safe_load(text)
+    notify = _mapping(_mapping(_mapping(config).get('feast-and-famine')).get('notify'))
+    if 'champions' not in notify or 'scourges' in notify:
+        return text
+    notify['scourges'] = notify.pop('champions')
+    return _edited(text, r'''(?m)^(?![ \t]*\#)(.*?(?<![\w-]))champions(["']?[ \t]*:)''', r'\g<1>scourges\g<2>', config) or text
+
+
+def _dropSwitch(text):
+    '''There is nothing to turn on anymore: a server either runs the mod or not.'''
+    config = _mapping(yaml.safe_load(text))
+    if 'feast-and-famine' not in config:
+        return text
+    section = config['feast-and-famine']
+    if section is False:
+        del config['feast-and-famine']
+        return _edited(text, r'''(?m)^["']?feast-and-famine["']?[ \t]*:.*(?:\r?\n|\Z)''', '', config or None) or text
+    if not isinstance(section, dict) or 'enabled' not in section:
+        return text
+    del section['enabled']
+    if not section:
+        config['feast-and-famine'] = None  # What is left of `feast-and-famine:` with nothing below it.
+    own_line = _edited(text, r'''(?m)^[ \t]+["']?enabled["']?[ \t]*:.*(?:\r?\n|\Z)''', '', config)
+    if own_line is not None:
+        return own_line
+    config['feast-and-famine'] = section
+    return _edited(text, r'''["']?enabled["']?[ \t]*:[ \t]*\w+[ \t]*,?[ \t]*''', '', config) or text
+
+
+def migrateFeastAndFamineConfig(path):
+    '''Brings config.yaml of an earlier version up to date. Only the lines that changed are touched.'''
+    before = _read(path)
+    text = _dropSwitch(_renameChampions(before))
+    ours = _OLD_COMMENT.search(text)
+    if ours:
+        newline = '\r\n' if '\r\n' in ours.group() else '\n'
+        new = text[:ours.start()] + newline.join(CONFIG_COMMENT.splitlines()) + newline + text[ours.end():]
+        if yaml.safe_load(new) == yaml.safe_load(text):
+            text = new
+    if text != before:
+        _write(path, text)
+        logger.info('Updated the Feast and Famine settings in config.yaml for this version.')
+
+
+def migrateServerConfig(path):
+    '''Removes `faf-id` from server.yaml: HungerNet knows which server runs the mod.'''
+    before = _read(path)
+    text = re.sub(r'(?m)^[ \t]*#[ \t]*faf-id:.*(?:\r?\n|\Z)', '', before)
+    while True:
+        config = yaml.safe_load(text)
+        servers = _mapping(config).get('servers')
+        entry = next((server for server in servers if isinstance(server, dict) and 'faf-id' in server), None) if isinstance(servers, list) else None
+        if entry is None:
+            break
+        del entry['faf-id']
+        new = (
+            _edited(text, r'''(?m)^[ \t]+["']?faf-id["']?[ \t]*:.*(?:\r?\n|\Z)''', '', config)
+            or _edited(text, r'''(?m)^([ \t]*-[ \t]+)["']?faf-id["']?[ \t]*:.*\r?\n[ \t]+''', r'\1', config)
+            or _edited(text, r'''["']?faf-id["']?[ \t]*:[ \t]*[\w"'-]+[ \t]*,?[ \t]*''', '', config)
+        )
+        if new is None:
+            break
+        text = new
+    if text != before and yaml.safe_load(text) is not None:
+        _write(path, text)
+        logger.info('Removed faf-id from server.yaml; it is not needed anymore.')
 
 
 def parseFeastAndFamineConfig(value):
-    '''Validates config.yaml `feast-and-famine`: false (default) or a mapping with `enabled`.'''
-    if value is None or value is False:
-        return FeastAndFamineSettings(enabled=False)
+    '''Validates config.yaml `feast-and-famine`: how its news looks and what is posted. Every setting is optional.'''
+    value = {} if value is None else value
     if not isinstance(value, dict):
-        raise ValueError('config.yaml feast-and-famine must be false or a mapping')
+        raise ValueError('config.yaml feast-and-famine must be a mapping')
 
-    enabled = value.get('enabled', False)
-    if not isinstance(enabled, bool):
-        raise ValueError('config.yaml feast-and-famine.enabled must be true or false')
     show_effects = value.get('show-effects', True)
     if not isinstance(show_effects, bool):
         raise ValueError('config.yaml feast-and-famine.show-effects must be true or false')
@@ -192,7 +293,6 @@ def parseFeastAndFamineConfig(value):
         states[state_id] = StateEmbed(merged['title'], merged['description'], _color(merged['color'], f'{label}.color'))
 
     return FeastAndFamineSettings(
-        enabled=enabled,
         show_effects=show_effects,
         mention_owner_on=frozenset(mention_owner_on),
         states=states,
@@ -245,11 +345,8 @@ def _mapping(value):
 
 
 def worldOf(data):
-    '''The payload's `world` block. Schema 1 (mod 1.0-dev.2 and older) kept `state` at the top level.'''
-    world = data.get('world')
-    if isinstance(world, dict):
-        return world
-    return {'state': data.get('state')}
+    '''The payload's `world` block.'''
+    return _mapping(data.get('world'))
 
 
 def _stateName(state):
@@ -420,176 +517,228 @@ def webhookTestEmbed(data, server_name):
     if isinstance(world.get('tier'), dict):
         fields['Tier'] = _tierName(world['tier'])
     fields['Sent by'] = truncate(data.get('actor') or 'Unknown', 100)
-    return brandedEmbed(':check: Feast and Famine webhook received', fields)
+    return brandedEmbed(':check: Feast and Famine test received', fields)
 
 
-def worldStatusEmbed(settings, record, server_name):
-    '''/<bot-id> faf status: the world as the server last reported it (a Database.getFafWorld record).'''
-    if record is None:
-        return brandedEmbed(
-            f':circle_question_yellow: {server_name}',
-            {'Status': 'This server has not reported its world yet. `/faf debug webhook` in game sends a test.'},
+def worldStatusEmbed(settings, answer, server_name):
+    '''/<bot-id> faf status: the world right now, as HungerNet knows it (an Answer).'''
+    world = answer.world
+    if world is None:
+        text = (
+            'The server has not reported its world in the last minutes. It may be off.' if not answer.live
+            else 'The server does not share its world (`feast-and-famine` in HungerSMPLink\'s config.yaml).'
         )
-    world = record['world']
-    state = _mapping(world.get('state'))
-    fields = {'State': (_stateLabel(state), True)}
-    if isinstance(world.get('tier'), dict):
-        fields['Tier'] = (_tierName(world['tier']), True)
-    age = _duration(world.get('state_age_seconds'))
+        return brandedEmbed(f':circle_question_yellow: {server_name}', {'Status': text})
+    state_id = world.get('state')
+    names = {state.get('id'): state.get('name') for state in answer.states if isinstance(state, dict)}
+    name = truncate(names.get(state_id) or state_id or 'Unknown', 100)
+    fields = {}
+    if world.get('tier'):
+        fields['Tier'] = (truncate(world['tier'], 100), True)
+    age = _duration(world.get('age_seconds'))
     if age:
-        fields['Had lasted'] = (age, True)
-    if world.get('pending') is True:
-        fields['Pending'] = ('A change was coming', True)
-    fields['Reported'] = (f'<t:{int(record["updated_at"])}:R>', True)
-    return brandedEmbed(
-        f'{_stateName(state)} on {server_name}',
-        fields,
-        color=settings.embedFor(state.get('id')).color,
+        fields['Has lasted'] = (age, True)
+    if world.get('change_coming') is True:
+        fields['Soon'] = ('A change is coming', True)
+    if world.get('surge') is True:
+        fields['Blight Surge'] = ('Under way', True)
+    scourges = world.get('champions')
+    if isinstance(scourges, list) and scourges:
+        fields['Scourges here'] = truncate(', '.join(map(str, scourges)), 1024)
+    if world.get('paused') is True:
+        fields['Paused'] = 'Nobody is on the server, so its time stands still.'
+    return brandedEmbed(f'{name} on {server_name}', fields or {'State': name}, color=settings.embedFor(state_id).color)
+
+
+# News
+
+# Event: which `notify` setting it needs (None: always posted), and its embed.
+EVENTS = {
+    STATE_CHANGED: ('state-changes', stateChangedEmbed),
+    TIER_CHANGED: ('tier-changes', tierChangedEmbed),
+    TRANSITION_WARNING: ('warnings', transitionWarningEmbed),
+    SCOURGE_WARNING: ('scourges', scourgeEmbed),
+    SCOURGE_APPEARED: ('scourges', scourgeEmbed),
+    SCOURGE_DEFEATED: ('scourges', scourgeEmbed),
+    SURGE_STARTED: ('surges', surgeEmbed),
+    SURGE_ENDED: ('surges', surgeEmbed),
+    BOUNTY_COMPLETED: ('bounties', bountyEmbed),
+    WEBHOOK_TEST: (None, lambda settings, data, server_name: webhookTestEmbed(data, server_name)),
+}
+
+
+@dataclass
+class News:
+    id: int
+    at: float
+    data: dict
+
+
+@dataclass
+class Answer:
+    installed: bool
+    live: bool
+    states: list
+    world: dict | None
+    last: int
+    news: list
+
+
+async def fetchFeastAndFamine(session, settings, after=None):
+    '''The world of a server's Feast and Famine and its news after `after`; without it, only where the news is at.'''
+    data = await request(
+        session, settings, '/minecraft/bot/feast-and-famine', None if after is None else {'after': str(after)},
     )
-
-
-class _RecentEvents:
-    '''Remembers event ids, because the mod sends an event again when a response is lost.'''
-
-    def __init__(self, limit=256):
-        self._limit = limit
-        self._ids = OrderedDict()
-
-    def isRepeat(self, event_id):
-        if not isinstance(event_id, str) or not event_id:
-            return False
-        if event_id in self._ids:
-            return True
-        self._ids[event_id] = None
-        if len(self._ids) > self._limit:
-            self._ids.popitem(last=False)
-        return False
-
-    def forget(self, event_id):
-        self._ids.pop(event_id, None)
-
-
-def registerFeastAndFamineHandlers(server, bot):
-    '''Registers Feast and Famine event handlers on the shared HungerCore WebhookServer.
-
-    Only called when `feast-and-famine.enabled` is true; otherwise these events are ignored.
-    '''
-    settings = bot.settings.feast_and_famine
-    recent = _RecentEvents()
-
-    def resolveServer(data):
-        faf_id = data.get('faf_id')
-        if not isinstance(faf_id, str):
-            return None
-        for configured in bot.settings.servers:
-            if getattr(configured, 'faf_id', None) == faf_id:
-                return configured
-        return None
-
-    async def handle(data, build_embed, notify=True, alert_owner=False):
-        '''Stores the reported world and, with `notify`, posts the embed to every configured channel.'''
-        configured_server = resolveServer(data)
-        if configured_server is None:
-            logger.info('Ignoring Feast and Famine event for unknown faf-id %r.', data.get('faf_id'))
-            return 0
-        if recent.isRepeat(data.get('event_id')):
-            logger.info('Ignoring repeated Feast and Famine event %s.', data['event_id'])
-            return 0
+    states, world, last, events = (data.get(key) for key in ('states', 'world', 'last', 'events'))
+    if (
+        not isinstance(data.get('installed'), bool)
+        or not isinstance(last, int)
+        or not isinstance(states, list)
+        or not isinstance(events, list)
+        or not (world is None or isinstance(world, dict))
+    ):
+        raise unreadable()
+    news = []
+    for event in events:
         try:
-            return await post(configured_server, data, build_embed, notify, alert_owner)
-        except Exception:
-            recent.forget(data.get('event_id'))  # the mod tries again
-            raise
+            news.append(News(int(event['id']), datetime.fromisoformat(event['at']).timestamp(), _mapping(event['data'])))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise unreadable() from exc
+    return Answer(data['installed'], data.get('live') is True, states, world, last, news)
 
-    async def post(configured_server, data, build_embed, notify, alert_owner):
-        world = worldOf(data)
-        if isinstance(world.get('state'), dict):
-            await bot.database.setFafWorld(configured_server.bot_id, world, event=data.get('event'), updated_at=time.time())
-        if not notify:
-            return 0
 
-        server_name = configured_server.display_name or configured_server.name
-        embed = build_embed(server_name)
-        destinations = await bot.database.listServerFafChannels(configured_server.bot_id)
-        sent = 0
-        for destination in destinations:
-            guild_id = destination['guild_id']
-            channel_id = destination['channel_id']
-            channel = bot.get_channel(channel_id)
-            if channel is None:
-                try:
-                    channel = await bot.fetch_channel(channel_id)
-                except (discord.NotFound, discord.Forbidden):
-                    logger.warning(
-                        'Cannot access Feast and Famine notification channel %s for guild %s.',
-                        channel_id,
-                        guild_id,
-                    )
-                    continue
-            if not isinstance(channel, discord.abc.Messageable):
-                continue
+class FeastAndFamineNews:
+    '''Asks HungerNet for the news of every server that runs Feast and Famine, and posts it.'''
 
-            owner_id = None
-            if alert_owner:
-                owner_id = (await bot.database.getGuildSettings(guild_id)).owner_user_id
-            mentions = discord.AllowedMentions(
-                users=[discord.Object(id=owner_id)] if owner_id else False,
-                roles=False,
-                everyone=False,
-                replied_user=False,
-            )
+    def __init__(self, bot, found=None):
+        '''`found` is called with a server's settings when the mod is seen there for the first time.'''
+        self.bot = bot
+        self.settings = bot.settings.feast_and_famine
+        self.servers = [server for server in bot.settings.servers if getattr(server, 'hungernet', None) is not None]
+        self.found = found
+        self.installed = set()
+        self.clock = time.time
+        self._session = None
+        self._tasks = []
+        self._problems = {}
+
+    async def prepare(self):
+        '''Finds out which servers run the mod, so their commands are there from the start.'''
+        async def check(server):
+            known = await self.bot.database.getFeastAndFamine(server.bot_id)
+            installed = known is not None and known['installed']
             try:
-                await channel.send(
-                    content=f'<@{owner_id}>' if owner_id else None,
-                    embed=embed,
-                    allowed_mentions=mentions,
-                )
-                sent += 1
-            except (discord.Forbidden, discord.HTTPException):
-                logger.exception('Could not send Feast and Famine notification to channel %s.', channel_id)
-        return sent
+                installed = (await asyncio.wait_for(self.ask(server), START_TIMEOUT_SECONDS)).installed
+            except (HungerNetUnavailable, asyncio.TimeoutError):
+                pass  # As it was; the first poll says what is wrong.
+            if installed:
+                self.installed.add(server.bot_id)
 
-    async def stateChanged(data):
-        state = _mapping(worldOf(data).get('state'))
-        await handle(
-            data,
-            lambda server_name: stateChangedEmbed(settings, data, server_name),
-            notify=settings.notify['state-changes'],
-            alert_owner=state.get('id') in settings.mention_owner_on,
-        )
+        await asyncio.gather(*map(check, self.servers))
 
-    async def tierChanged(data):
-        await handle(
-            data,
-            lambda server_name: tierChangedEmbed(settings, data, server_name),
-            notify=settings.notify['tier-changes'],
-        )
+    def start(self):
+        self._tasks = [
+            asyncio.create_task(self._run(server), name=f'feast-and-famine-{server.bot_id}') for server in self.servers
+        ]
 
-    async def transitionWarning(data):
-        await handle(
-            data,
-            lambda server_name: transitionWarningEmbed(settings, data, server_name),
-            notify=settings.notify['warnings'],
-        )
+    async def close(self):
+        for task in self._tasks:
+            task.cancel()
+        await asyncio.gather(*self._tasks, return_exceptions=True)
+        if self._session is not None:
+            await self._session.close()
 
-    async def scourge(data):
-        await handle(data, lambda server_name: scourgeEmbed(settings, data, server_name), notify=settings.notify['scourges'])
+    async def ask(self, server, after=None):
+        if self._session is None:
+            self._session = newSession()
+        return await fetchFeastAndFamine(self._session, server.hungernet, after)
 
-    async def surge(data):
-        await handle(data, lambda server_name: surgeEmbed(settings, data, server_name), notify=settings.notify['surges'])
+    async def _run(self, server):
+        await self.bot.wait_until_ready()
+        while True:
+            try:
+                working = await self.poll(server)
+            except Exception:
+                logger.exception('Could not post the Feast and Famine news of %s.', server.name)
+                working = False
+            await asyncio.sleep(POLL_SECONDS if working else RETRY_SECONDS)
 
-    async def bounty(data):
-        await handle(data, lambda server_name: bountyEmbed(settings, data, server_name), notify=settings.notify['bounties'])
+    async def poll(self, server):
+        '''Posts what is new on `server`. False when HungerNet could not be asked.'''
+        known = await self.bot.database.getFeastAndFamine(server.bot_id)
+        while True:
+            try:
+                answer = await self.ask(server, None if known is None else known['last'])
+            except HungerNetUnavailable as exc:
+                self._note(server, exc.problem)
+                return False
+            self._note(server, None)
+            for news in answer.news:
+                await self._post(server, news)
+                # After every one: news is not posted again when the bot stops in between.
+                await self.bot.database.setFeastAndFamine(server.bot_id, news.id, answer.installed)
+            current = {'last': answer.last, 'installed': answer.installed}
+            if current != known:
+                await self.bot.database.setFeastAndFamine(server.bot_id, answer.last, answer.installed)
+            known = current
+            if not answer.news:
+                break
+        if answer.installed and server.bot_id not in self.installed:
+            self.installed.add(server.bot_id)
+            logger.info('%s runs Feast and Famine.', server.name)
+            if self.found is not None:
+                await self.found(server)
+        return True
 
-    async def webhookTest(data):
-        await handle(data, lambda server_name: webhookTestEmbed(data, server_name))
+    def _note(self, server, problem):
+        '''Logs a problem when it starts, changes or ends, not on every poll.'''
+        previous = self._problems.get(server.bot_id)
+        if problem is None:
+            if self._problems.pop(server.bot_id, None) is not None:
+                logger.info('Feast and Famine news of %s: working again.', server.name)
+        elif problem.kind != previous:
+            self._problems[server.bot_id] = problem.kind
+            logger.warning('Feast and Famine news of %s: %s', server.name, problem.text)
 
-    server.addHandler(STATE_CHANGED, stateChanged)
-    server.addHandler(TIER_CHANGED, tierChanged)
-    server.addHandler(TRANSITION_WARNING, transitionWarning)
-    for event in (SCOURGE_WARNING, SCOURGE_APPEARED, SCOURGE_DEFEATED):
-        server.addHandler(event, scourge)
-    for event in (SURGE_STARTED, SURGE_ENDED):
-        server.addHandler(event, surge)
-    server.addHandler(BOUNTY_COMPLETED, bounty)
-    server.addHandler(WEBHOOK_TEST, webhookTest)
+    async def _post(self, server, news):
+        kind, build = EVENTS.get(news.data.get('event'), (None, None))
+        if build is None or (kind is not None and not self.settings.notify[kind]):
+            return
+        if self.clock() - news.at > NEWS_AGE_SECONDS:
+            logger.info('Skipped old Feast and Famine news of %s (%s).', server.name, news.data['event'])
+            return
+        destinations = await self.bot.database.listServerFafChannels(server.bot_id)
+        if not destinations:
+            return
+        try:
+            embed = build(self.settings, news.data, server.display_name or server.name)
+        except Exception:
+            logger.exception('Could not read Feast and Famine news of %s (%s).', server.name, news.data['event'])
+            return
+        state = _mapping(worldOf(news.data).get('state'))
+        alert_owner = news.data['event'] == STATE_CHANGED and state.get('id') in self.settings.mention_owner_on
+        for destination in destinations:
+            await self._send(destination['guild_id'], destination['channel_id'], embed, alert_owner)
+
+    async def _send(self, guild_id, channel_id, embed, alert_owner):
+        channel = self.bot.get_channel(channel_id)
+        try:
+            if channel is None:
+                channel = await self.bot.fetch_channel(channel_id)
+            if not isinstance(channel, discord.abc.Messageable):
+                return
+            owner_id = (await self.bot.database.getGuildSettings(guild_id)).owner_user_id if alert_owner else None
+            await channel.send(
+                content=f'<@{owner_id}>' if owner_id else None,
+                embed=embed,
+                allowed_mentions=discord.AllowedMentions(
+                    users=[discord.Object(id=owner_id)] if owner_id else False,
+                    roles=False,
+                    everyone=False,
+                    replied_user=False,
+                ),
+            )
+        except (discord.NotFound, discord.Forbidden):
+            logger.warning('Cannot post Feast and Famine news to channel %s of guild %s.', channel_id, guild_id)
+        except (discord.DiscordException, aiohttp.ClientError, asyncio.TimeoutError, OSError):
+            logger.exception('Could not post Feast and Famine news to channel %s.', channel_id)

@@ -1,5 +1,8 @@
 run: true
 version: '1.0-alpha.40'
 description: |
-  - Feast and Famine 1.0-dev.13 is supported: it calls champions Scourges, also in its webhooks. Update both together
-  - `notify.champions` in `config.yaml` becomes `notify.scourges` by itself
+  - Feast and Famine needs no setup anymore: HungerNet tells the bot what happens on servers that run it. Those get the `faf` commands by themselves, and others don't
+  - `/<bot-id> faf status` shows the world right now instead of the last webhook
+  - `faf-id` in `server.yaml` and `feast-and-famine.enabled` in `config.yaml` are gone. Both files are updated by themselves, and chosen channels stay
+  - `oxide-id` is the `bot-id` unless set. For a panel server that doesn't use Oxide, set `oxide-id: false`
+  - Needs Hunger SMP Link 1.5.0 and Feast and Famine 1.0-dev.15 on the server; the bot no longer takes webhooks from the mod

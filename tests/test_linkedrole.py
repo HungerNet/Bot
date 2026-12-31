@@ -18,6 +18,7 @@ import hungernetbot.commands.linkedrole as linkedrole_commands
 from hungernetbot.commands import registerCommands
 from hungernetbot.configclasses.server import ServerSettings
 from hungernetbot.database import Database
+from hungernetbot.feastandfamine import Answer, FeastAndFamineNews, parseFeastAndFamineConfig
 from hungernetbot.hungernet import (
     DEFAULT_API_URL,
     HungerNetSettings,
@@ -1053,7 +1054,7 @@ def _botSettings(tmp_path, hungernet):
     return SimpleNamespace(
         permissions_path=tmp_path / 'permissions.yaml', database_path=tmp_path / 'bot.sqlite3',
         posts_directory=tmp_path / 'posts', calagoapi_enabled=False, bot_server_id=None, dev_guild_ids=[],
-        github_webhook_secret='secret', servers=[server],
+        github_webhook_secret='secret', servers=[server], feast_and_famine=parseFeastAndFamineConfig(None),
     )
 
 
@@ -1067,6 +1068,13 @@ def testBotStartsAndStopsTheSyncOnlyWhenConfigured(monkeypatch, tmp_path, hunger
         app=SimpleNamespace(include_router=lambda router: None), start=nothing, stop=nothing,
     ))
     synced = []
+    asked = []
+
+    async def ask(self, server, after=None):
+        asked.append(after)
+        return Answer(len(asked) > 1, True, [], None, 0, [])  # The mod is there from the second time on.
+
+    monkeypatch.setattr(FeastAndFamineNews, 'ask', ask)
 
     async def verify():
         bot = bot_module.HungerNetBot(_botSettings(tmp_path, hungernet))
@@ -1079,22 +1087,29 @@ def testBotStartsAndStopsTheSyncOnlyWhenConfigured(monkeypatch, tmp_path, hunger
             synced.append(server.name)
             raise RuntimeError('one failure must not end the task')
 
+        async def sync(guild=None):
+            synced.append(guild)
+
         bot.wait_until_ready = ready
+        bot.tree.sync = sync
         try:
             await bot.setup_hook()
             if hungernet:
+                assert bot.tree.get_command('smp').get_command('faf') is None
                 bot.linked_roles.syncServer = syncServer
                 await asyncio.sleep(0.05)
                 assert not bot.linked_roles._loop_task.done()
+                assert bot.tree.get_command('smp').get_command('faf') is not None
             else:
-                assert bot.linked_roles is None
+                assert bot.linked_roles is None and bot.feast_and_famine is None
         finally:
             await bot.close()
         if hungernet:
             assert bot.linked_roles._loop_task.done()
+            assert all(task.done() for task in bot.feast_and_famine._tasks)
 
     asyncio.run(verify())
-    assert synced == (['smp'] if hungernet else [])
+    assert sorted(map(str, synced)) == (['None', 'smp'] if hungernet else [])
 
 
 def testDiscordPyLooksMembersUpByIdWithoutTheMembersIntent():

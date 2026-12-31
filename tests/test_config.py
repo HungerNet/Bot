@@ -198,3 +198,15 @@ def testStartupProblemsAreExplainedWithoutATraceback(monkeypatch, tmp_path, capl
     errors = [record for record in caplog.records if record.levelname == 'ERROR']
     assert len(errors) == 1 and errors[0].exc_info is None
     assert message in errors[0].getMessage()
+
+
+@pytest.mark.parametrize('line, expected', [('', 'smp'), ('    oxide-id: survival\n', 'survival'), ('    oxide-id: false\n', None)])
+def testOxideUsesTheBotIdUnlessSaidOtherwise(monkeypatch, tmp_path, line, expected):
+    data_directory = tmp_path / 'data'
+    data_directory.mkdir()
+    _write_application_config(data_directory, calagoapi=True)
+    text = SERVER.replace('calagoapi-enabled: false\n', 'calagoapi-enabled: true\n    server-id: abc\n' + line)
+    assert text != SERVER
+    (data_directory / 'server.yaml').write_text(text, encoding='utf-8')
+    monkeypatch.setenv('DATABASE_PATH', str(data_directory / 'bot.sqlite3'))
+    assert SettingsManager().servers[0].oxide_id == expected
